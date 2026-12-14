@@ -14,6 +14,8 @@ const TestRunnerScript := preload("res://scripts/tests/test_runner.gd")
 const InputSystemScript := preload("res://scripts/systems/input_system.gd")
 const NetworkSystemScript := preload("res://scripts/systems/network_system.gd")
 const SpeechSystemScript := preload("res://scripts/systems/speech_system.gd")
+const UpdaterInstallerScript := preload("res://scripts/systems/updater_installer_system.gd")
+const VersionInfoScript := preload("res://scripts/systems/version_info.gd")
 
 const SIZE := 36
 const HALF := SIZE / 2
@@ -36,11 +38,20 @@ const STEP_UP := 1.15
 # Settings (persisted)
 var speech_rate = 1.0
 var speech_volume = 80.0
-var sound_volume = 0.8
+var sound_volume = 0.8  # legacy migration source for universal_volume
+var universal_volume = 0.8
+var universal_enabled = true
+var music_volume = 0.5
+var music_enabled = true
+var ping_volume = 0.8
+var ping_enabled = true
+var effects_volume = 1.0
+var effects_enabled = true
 var announce_amount = 1  # 0 minimal, 1 normal, 2 verbose
 var brightness = 1.0
 var saturation = 1.0
 var fov = 70.0
+var text_scale = 1.0  # Options Text size slider; UI content scale
 var camera_motion = false
 var speech_voice_id = ""
 var speech_enabled = true  # persistent Options toggle: Speech: On/Off
@@ -51,6 +62,8 @@ var test_runner: Node  # TestRunner node (scripts/tests/test_runner.gd)
 var input_system: Node  # InputSystem node (scripts/systems/input_system.gd)
 var network_system: Node  # NetworkSystem node (scripts/systems/network_system.gd)
 var speech_system: Node  # SpeechSystem node (scripts/systems/speech_system.gd)
+var updater_installer: Node  # UpdaterInstallerSystem node (scripts/systems/updater_installer_system.gd)
+var version_info: Node  # VersionInfo node (scripts/systems/version_info.gd)
 
 # Game state
 var in_game = false
@@ -97,6 +110,8 @@ var my_id = 1
 # UI
 var hud_label: Label
 var announce_label: Label
+var hud_panel: PanelContainer
+var announce_panel: PanelContainer
 var menu_panel: Control
 var join_panel: Control
 var options_panel: Control
@@ -139,7 +154,14 @@ var options_return: Control = null
 var options_return_text = ""
 var options_return_index = -1
 var options_back_button: Button
+var universal_toggle_button: Button
+var music_toggle_button: Button
+var ping_toggle_button: Button
+var effects_toggle_button: Button
 var help_panel: Control
+var whats_new_panel: Control
+var whats_new_box: VBoxContainer
+var version_link_button: Button
 var gps_panel: Control
 var log_panel: Control
 var help_box: VBoxContainer
@@ -259,6 +281,13 @@ func _ready() -> void:
 	speech_system.name = "SpeechSystem"
 	speech_system.host = self
 	add_child(speech_system)
+	version_info = VersionInfoScript.new()
+	version_info.name = "VersionInfo"
+	add_child(version_info)
+	updater_installer = UpdaterInstallerScript.new()
+	updater_installer.name = "UpdaterInstallerSystem"
+	updater_installer.host = self
+	add_child(updater_installer)
 	_crash_log_session_start()
 	audio = AudioScript.new()
 	add_child(audio)
@@ -299,7 +328,10 @@ func _ready() -> void:
 		network_system.start_host(true)
 		test_runner._take_shots()
 	else:
+		var updater_message := _install_updater_if_needed()
 		menu_system.show_menu()
+		if updater_message != "":
+			speech_system.announce(updater_message, 0, false)
 
 
 # ---------------------------------------------------------------- settings
@@ -328,8 +360,10 @@ func _bound_pressed(action: String) -> bool:
 func _refresh_keybind_labels() -> void:
 	if help_menu_button:
 		help_menu_button.text = "Help (%s)." % _key_name(_bound_key("help"))
+		help_menu_button.accessibility_name = help_menu_button.text
 	if stop_speech_button:
 		stop_speech_button.text = "Stop current speech (%s)." % _key_name(_bound_key("stop_speech"))
+		stop_speech_button.accessibility_name = stop_speech_button.text
 	if help_box:
 		menu_system._build_help()
 	if keybind_panel and keybind_panel.visible:
@@ -423,3 +457,20 @@ func _process(dt: float) -> void:
 # ---------------------------------------------------------------- self-test
 # ---------------------------------------------------------------- leak test
 # ---------------------------------------------------------------- screenshots
+
+
+# The updater is one of the things that updates: exported Windows
+# builds carry the Win98 updater embedded and install/update the
+# files beside LakeSong.exe on launch, so no manual extraction is
+# ever needed. Skipped in the editor and in headless/test modes
+# (self-test exercises the installer against a temp directory).
+func _install_updater_if_needed() -> String:
+	if OS.has_feature("editor") or DisplayServer.get_name() == "headless":
+		return ""
+	if OS.get_name() != "Windows":
+		return ""
+	updater_installer.allow_helper = true
+	var result: Dictionary = updater_installer.install_if_needed()
+	if result.changed or result.pending or not result.ok:
+		return str(result.message)
+	return ""
