@@ -1,7 +1,158 @@
 # LakeSong
 
-LakeSong accessible two-player Godot game: source code, releases, and updater.
+Temporary working title. A small two-player voxel clearing survival slice for
+blind and visual players together, built in Godot 4. Built-in speech only
+(no screen-reader dependency). LAN play with PIN joining: one instance
+per computer on the same network. Manual address joining remains as a
+fallback; playing apart may require port forwarding or a VPN.
 
-Source code is included for partner collaboration in LakeSong-source.zip (in this repository and in the latest release). The archive contains the Godot source, scripts/, updater/, screenshots/, README.md, TEST_REPORT.md, project.godot, main.tscn, and export_presets.cfg. Extract it to work on the game.
+## Honest status (2026-12-14)
 
-Download the Windows game (LakeSong.exe) and updater from the latest release.
+- Code parses, headless self-test passes 195/195, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+  test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
+- Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
+  embedded PCK, 109,405,304 bytes, PE32+ x86-64 GUI executable, built with
+  the standard (non-mono) Godot 4.7.2 editor and official export templates;
+  the project is GDScript-only, so no .NET runtime is needed. Export
+  success is verified; running the .exe on Windows is **not** verified.
+- Not yet tested: partner playtesting, built-in speech on Windows, joining
+  from separate networks, main-menu buttons in the exported build.
+- Collision: the player is a cylinder against solid footprints (rocks,
+  trunks, bushes, campfire, placed blocks, steep terrain). Low rocks and
+  placed blocks can be stepped/jumped onto; other solids block and slide.
+  Any overlap from a save load, placed block, or sync is moved clear
+  automatically to the nearest free space, spoken once.
+- Crash log: recent action names only (no chat text, PIN, or addresses)
+  are kept in the user folder as `lakesong_crash_log.txt`, flushed on
+  gather/state changes, with a clean-exit marker for the next launch.
+- Visual comfort is an acceptance criterion. Screenshots in `screenshots/`
+  await user review; visual discomfort counts as a failed gate.
+
+## The slice
+
+One clearing, one evening: camp, forest edge, stone outcrop, lake. Gather
+dry grass, firewood, stone, puffball mushrooms, and berries. Shared
+inventory. Vintage Story-style cooking: build a campfire from dry grass and
+two firewood, light it with a firestarter or torch, place the pot from camp
+(clay sculpting comes later), add two puffball mushrooms and lake water
+in any order, cook for 60 seconds (procedural boiling sound at the campfire
+bubbles slowly at first and gradually faster as the soup nears done, stopping
+on completion or cancellation; one halfway spoken progress note, then a ready
+announcement), eat servings. Sound volume controls the boiling loop; Speech
+Off and Stop current speech (K) do not silence it. Faced-object speech announces once per
+target change, never on timers or state refresh.
+Water routes: fill the pot directly at the lake before placing it, or fill
+the jug (camp item; replacement craftable in inventory for two stone) at
+the lake and pour it into a pot already on the campfire. The campfire menu
+always offers Empty pot and Remove pot recovery options, so a dry pot on
+the fire cannot softlock the game. Place and remove
+crafted blocks. Accessible text chat. Host save with quit/rejoin/continue.
+
+Excluded until the partner completes the full route: procedural terrain,
+biomes, seasons, farming, knapping, clayforming, smithing, chiseling,
+clothing, armor, races, classes, magic, dragons, Mod Maker.
+
+## Controls
+
+- W A S D: move. Q / E or Left / Right arrows: turn. Up / Down: look.
+- Space: jump. F: interact / gather / open campfire menu.
+- R: place selected block. X: remove placed block. V: change selected block.
+- N or Tab: sonar scan (spoken, partner always named first). C: camp
+  direction. P: partner direction. G: GPS panel. M: spoken map.
+- J: announcement log (selectable entries, newest first, capped at 50 with
+  rotation, consecutive repeats recorded once; menu speech is included).
+  L: repeat last announcement. K: stop current speech (temporary;
+  the next announcement still speaks).
+- B: partner beacon on/off. I: shared inventory and crafting (firestarter,
+  torch, jug, wooden blocks, stone block, with have/need counts and spoken
+  refusals). T: status readout.
+- Enter: chat in game, activate selected menu item, submit text field.
+  Escape: only closes the open menu one level; in game with no menu open,
+  Escape opens the pause menu (Resume, Options, Save game, Save and exit
+  to menu); at the main menu, Escape does nothing. H: only toggles the
+  help panel (types H in text fields), returning to the prior panel/entry.
+  Help entries are selectable, spoken one at a time.
+- Menus: arrow keys move one step at a time, Enter selects. Only the
+  selected item is spoken, on keyboard focus and on mouse hover/selection.
+  Panels scroll when content exceeds the window height, and focus stays on
+  the same entry after inventory/campfire panels rebuild. Rapid Enter
+  cannot deselect a menu or chain into the next entry: panel transitions
+  and rebuilds carry a short activation lock. If menu focus is ever lost,
+  pressing any key (arrows, Tab, Enter, Escape, H, or another key)
+  restores it to the intended entry immediately; no mouse click is needed.
+  Buttons that duplicate a key state it: Help (H), Cancel Join (Escape),
+  Resume (Escape), Close help (H or Escape), Stop current speech (K).
+  Documented duplicate key pairs only: Q/Left and E/Right turn, N/Tab
+  sonar (Tab also moves menu selection), Enter/Space activate.
+
+## Multiplayer
+
+One instance per computer; do not run two instances on one computer.
+Host chooses New Game. (loads the host save if one exists, otherwise starts
+fresh). The host binds all network interfaces on TCP port 47770
+(LAN-accessible, not localhost-only), broadcasts a LAN discovery
+announcement on UDP port 47771 once per second until the partner joins,
+and speaks/logs the host LAN address, port, and a 6-digit LAN PIN
+(digit by digit; status key T repeats them). Partner chooses Join Game.,
+enters the PIN, and chooses Join with PIN.; the game searches discovery,
+matches the PIN, and connects to the discovered host. The host also
+validates the PIN before admitting the partner, so a wrong PIN is
+rejected. Cancel Join. or Escape cancels searching or connecting at any
+point and returns to the main menu focused on Join Game.
+Manual fallback: Join by Address. with host LAN address, port, and PIN,
+for networks where discovery broadcast is blocked.
+Firewall: allow LakeSong.exe on private networks (UDP 47771 discovery,
+TCP 47770 game). Transport is WebSocket (TCP). Shared state is
+host-authoritative: inventory, campfire, gathered nodes, placed blocks,
+chat, partner position.
+
+## Settings
+
+Speech: On. / Speech: Off. persistent toggle (Off stops current speech,
+clears the queue, and blocks all built-in speech until turned On;
+announcement log and HUD text still record visually), speech voice, rate,
+and volume, test speech, Stop current speech (K). temporary interrupt,
+sound volume, announcement amount, brightness, saturation, field of view,
+camera motion (off by default), reset saved game. Settings persist
+between launches.
+
+## Files
+
+- `scripts/main.gd` — scene, world, UI, speech, multiplayer, save/load.
+- `scripts/core.gd` — pure logic: shared inventory, campfire state machine.
+- `scripts/audio.gd` — procedural sound effects synthesized in code.
+- `backups/` — named dated stage backups. `screenshots/` — rendered views.
+- No external assets. No generated media.
+
+## v2026.12.14.2 (2026-12-14)
+
+- Exit leak fixed: quitting no longer leaks 2 ObjectDB instances
+  (AudioStreamPlaybackWAV + AudioStreamWAV). All exit routes stop
+  audio and release stream references before quit.
+- Updater: success closes cleanly with no "Press any key" pause;
+  pause only on failure or -CheckOnly. Game console output goes to
+  lakesong-launch.log / lakesong-launch-error.log beside the exe
+  instead of interleaving with updater text.
+- LakeSong-Windows.zip contains LakeSong.exe, LakeSong-Updater.bat,
+  and LakeSong-Updater.ps1 in one folder level. Extract all three
+  together and run LakeSong-Updater.bat.
+
+## v2026.12.14.3 (2026-12-14)
+
+- Updater-only release; LakeSong.exe is unchanged from
+  v2026.12.14.2 (same size and SHA-256).
+- No blue PowerShell "Writing web request" progress bars: progress
+  output is suppressed and the updater prints clear text lines.
+- Updater self-update: each run (except -CheckOnly) downloads the
+  latest LakeSong-Updater.zip, stages its .bat/.ps1 as .new files
+  after verifying they exist, are nonempty, and look like the
+  LakeSong updater, and the .bat swaps them in after the script
+  exits. A self-update failure leaves the current updater files
+  untouched and the game update still proceeds.
+- One-time manual step: updater versions before v2026.12.14.3
+  cannot self-update. Extract LakeSong-Updater.bat and
+  LakeSong-Updater.ps1 from the v2026.12.14.3 LakeSong-Windows.zip
+  (or LakeSong-Updater.zip) over the old updater files once; from
+  then on the updater keeps itself current automatically.
+
+<!-- Made in Godot with the sauce -->
