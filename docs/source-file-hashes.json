@@ -1,11 +1,11 @@
 {
  "README.md": {
-  "sha256": "4a6269ed7c2ff752559ea448f0fb2de02c209448ca31d1a65df472699512ef8e",
-  "size": 29143
+  "sha256": "cd4be0f39ff39107aebb42dabd52bc617563f30816252ebae79058eff0874f41",
+  "size": 31711
  },
  "TEST_REPORT.md": {
-  "sha256": "f03cc7ebc2f7bbd8b5af87a5b8b851106c9b134fb7654843f01a5815832d4a94",
-  "size": 69559
+  "sha256": "418c7eaa6ba142e9aafd16b69d8440c515686dd0a34c2052839bb90409901bd6",
+  "size": 73384
  },
  "docs/github-naming.md": {
   "sha256": "f6b678243631a2e8b6c8956291d89b042eba61cdd5838adb1cde2b64d94e0ea3",
@@ -14,6 +14,10 @@
  "docs/release-notes-v0.8.0.md": {
   "sha256": "f3566a3cc20afba3ea0916234bc68dda12c91e8b129a5321f76e4a6310b88aa6",
   "size": 3983
+ },
+ "docs/release-notes-v0.8.1.md": {
+  "sha256": "0fc0c90d61fb337e973140651ee8bfbaf367abf5823b8b282f7f12ee7f904cc7",
+  "size": 1927
  },
  "docs/release-notes-v2026.12.14.6.md": {
   "sha256": "ce8ad962593216ba0ce8e1f55df756d4a9c51c7e1c206f8b6ef67ce2d407b339",
@@ -24,8 +28,8 @@
   "size": 3354
  },
  "export.log": {
-  "sha256": "7ae7b2059aa2dc7063b39ae303cfe5017329d37b2004a1e621aafc02593020f3",
-  "size": 15334
+  "sha256": "e29e9c57e16df0dd23670c9deefd6485ab875f71490e4e6714b956d83e0685aa",
+  "size": 13428
  },
  "export_presets.cfg": {
   "sha256": "2e1a03b6bc84220f8f31cdb5ffe57b6f0cd9f537040983782d49edaf6888cb2b",
@@ -360,24 +364,24 @@
   "size": 20
  },
  "scripts/systems/updater_payload.gd": {
-  "sha256": "211f811d66e9f30c2ef473698a335777eae2dfdf2eb651b46efbd51508e6d7eb",
-  "size": 77072
+  "sha256": "8e042ea59a7881696ba0377565522542e698fc067b483dcb31b43624932923ec",
+  "size": 91375
  },
  "scripts/systems/updater_payload.gd.uid": {
   "sha256": "3a7c788e99f81bffd35f141faf5b3d234685c83338161dabc480ee541c313a43",
   "size": 20
  },
  "scripts/systems/version_info.gd": {
-  "sha256": "e7fec0c21babc715964a92e90387e2dbe7f2643152fdd1183f2a8dd956baa273",
-  "size": 1648
+  "sha256": "7da4a561a76a06a30d6e9636797ac59240669837a2da1c8677aa18b63be56737",
+  "size": 1100
  },
  "scripts/systems/version_info.gd.uid": {
   "sha256": "3f4484e98ce3e099be2e872880a72b5ec2cbd4a6d8e71be0a173a93af061f8b2",
   "size": 20
  },
  "scripts/tests/test_runner.gd": {
-  "sha256": "b267bd6c347ba0cbc28d794a7f1cf22a6281fc3e36ed15b766dbd9350856f075",
-  "size": 111562
+  "sha256": "7c901166a537b85f7a6c15f38d7ddc445d39cbc62bb8d4c99bbdba7cd7fe4566",
+  "size": 111539
  },
  "scripts/tests/test_runner.gd.uid": {
   "sha256": "dabd1ad37e1532d44ba02c63337117279079932cee26c6ae34279b2f2ca31590",
@@ -528,16 +532,16 @@
   "size": 19
  },
  "selftest.log": {
-  "sha256": "39419a2ef86a03c112c06941452afc4ebe766f7fd1a63e188b2ec0af04a4dd4b",
-  "size": 10996
+  "sha256": "8f2d161c769206283a1bc73256f08d71ced71fcab4801bf6dba6959a27830f82",
+  "size": 12368
  },
  "updater/LakeSong-Updater.bat": {
   "sha256": "2eeb9f42d5c480a9ac089dab0218ae707e4e29c7e83895fcc92156b24c7bcd11",
   "size": 873
  },
  "updater/LakeSong-Updater.ps1": {
-  "sha256": "7fdd16ebe9e6d6fc5b95478daa0361a1c355d2480bb31f4a9c84e71d47c0a3de",
-  "size": 51986
+  "sha256": "32c358c13cb84c188afd6ca8b501aba45ad496db4f0048f9e5b7a4bffee49d92",
+  "size": 62015
  },
  "updater/LakeSong-Updater.vbs": {
   "sha256": "2be0e8070e3743469bd8268e5b5c948ff29f423fe78fbdac589ec6105430a20a",
@@ -548,8 +552,8 @@
   "size": 873
  },
  "updater_payload/LakeSong-Updater.ps1.txt": {
-  "sha256": "7fdd16ebe9e6d6fc5b95478daa0361a1c355d2480bb31f4a9c84e71d47c0a3de",
-  "size": 51986
+  "sha256": "32c358c13cb84c188afd6ca8b501aba45ad496db4f0048f9e5b7a4bffee49d92",
+  "size": 62015
  },
  "updater_payload/LakeSong-Updater.vbs.txt": {
   "sha256": "2be0e8070e3743469bd8268e5b5c948ff29f423fe78fbdac589ec6105430a20a",
