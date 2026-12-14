@@ -187,7 +187,33 @@ func _crash_log_session_start() -> void:
 	_crash_log("session_start previous_unclean=%s" % str(crash_log_previous_unclean), true)
 
 
+var _quitting := false
+
+
+func _quit_clean(code: int = 0) -> void:
+	# Single exit route. Stopping audio in _exit_tree is too late: the
+	# audio server still holds the active AudioStreamPlaybackWAV (and
+	# its AudioStreamWAV) past ObjectDB cleanup, leaking 2 instances.
+	# Stop players, drop stream refs, give the server frames to
+	# release playbacks, then quit.
+	if _quitting:
+		return
+	_quitting = true
+	if audio:
+		audio.shutdown()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await get_tree().create_timer(0.05).timeout
+	get_tree().quit(code)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_quit_clean(0)
+
+
 func _ready() -> void:
+	get_tree().auto_accept_quit = false
 	Engine.max_fps = 60  # cap frame churn/CPU on small computers
 	_crash_log_session_start()
 	audio = AudioScript.new()
@@ -1300,7 +1326,7 @@ func _build_ui() -> void:
 	menu_buttons.append(_button(m[1], "Join Game.", func() -> void: show_panel(join_panel)))
 	menu_buttons.append(_button(m[1], "Options.", func() -> void: _open_options(menu_panel)))
 	menu_buttons.append(_button(m[1], "Help (H).", func() -> void: _open_help(menu_panel)))
-	menu_buttons.append(_button(m[1], "Exit game.", func() -> void: get_tree().quit()))
+	menu_buttons.append(_button(m[1], "Exit game.", func() -> void: _quit_clean(0)))
 	_label(m[1], "Arrow keys move between buttons. Enter selects.", 17)
 
 	var j := _panel("Join Game")
@@ -2305,7 +2331,7 @@ func state_rpc(d: Dictionary) -> void:
 	if mp_test_mode == "client" and inv.count("dry_grass") > 0 and not mp_test_done:
 		mp_test_done = true
 		print("MPTEST CLIENT PASS inventory synced dry_grass=%d" % inv.count("dry_grass"))
-		get_tree().quit(0)
+		_quit_clean(0)
 
 
 func _after_state_change() -> void:
@@ -2381,10 +2407,10 @@ func chat_rpc(text: String, sender: int) -> void:
 		await get_tree().create_timer(1.5).timeout
 		if inv.count("dry_grass") > 0:
 			print("MPTEST HOST PASS chat and gather received dry_grass=%d" % inv.count("dry_grass"))
-			get_tree().quit(0)
+			_quit_clean(0)
 		else:
 			print("MPTEST HOST FAIL gather not received")
-			get_tree().quit(1)
+			_quit_clean(1)
 
 
 func _on_chat_submitted(text: String) -> void:
@@ -2439,7 +2465,7 @@ func _mp_timeout(seconds: float) -> void:
 	await get_tree().create_timer(seconds).timeout
 	if not mp_test_done:
 		print("MPTEST %s FAIL timeout" % mp_test_mode.to_upper())
-		get_tree().quit(1)
+		_quit_clean(1)
 
 
 # ---------------------------------------------------------------- navigation speech
@@ -3206,6 +3232,20 @@ func _run_selftest() -> void:
 	check.call("camp surface is dirt", surface_at(-5, 1) == "dirt")
 	check.call("compass north", compass_name(Vector3(0, 0, -1)) == "north")
 	check.call("audio streams built", audio.streams.size() >= 18)
+	# Exit-leak regression: shutdown stops players and drops every
+	# stream reference, so no AudioStreamPlaybackWAV/AudioStreamWAV
+	# pair survives to ObjectDB cleanup. Tested on a throwaway audio
+	# node so the live one keeps working for later checks.
+	var probe_audio = AudioScript.new()
+	add_child(probe_audio)
+	probe_audio.play("success")
+	probe_audio.shutdown()
+	var probe_clear: bool = probe_audio.streams.is_empty() and probe_audio.boiling_player.stream == null
+	for pp in probe_audio.players:
+		probe_clear = probe_clear and pp.stream == null and not pp.playing
+	check.call("audio shutdown clears players and streams for clean exit", probe_clear)
+	remove_child(probe_audio)
+	probe_audio.free()
 
 	# Announcement log: menu speech is not read-all; log dedupes and rotates.
 	announcement_log.clear()
@@ -4037,7 +4077,7 @@ func _run_selftest() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
 	print("SELFTEST RESULT: %d passed, %d failed" % [counts[0], counts[1]])
-	get_tree().quit(0 if counts[1] == 0 else 1)
+	_quit_clean(0 if counts[1] == 0 else 1)
 
 
 # ---------------------------------------------------------------- leak test
@@ -4183,7 +4223,7 @@ func _run_leaktest() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 	_leak_sample("final")
 	print("LEAKTEST DONE")
-	get_tree().quit(0)
+	_quit_clean(0)
 
 
 # ---------------------------------------------------------------- screenshots
@@ -4221,4 +4261,4 @@ func _take_shots() -> void:
 		var err := img.save_png(path)
 		print("SHOT %s err=%d size=%s" % [view[0], err, str(img.get_size())])
 	print("SHOTS DONE")
-	get_tree().quit(0)
+	_quit_clean(0)

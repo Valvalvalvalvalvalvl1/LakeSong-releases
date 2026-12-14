@@ -39,8 +39,24 @@ func _ready() -> void:
 	boiling_player.stream = streams["boiling_loop"]
 
 
-func _exit_tree() -> void:
+func shutdown() -> void:
+	# Stop every player and drop stream references before exit.
+	# A player still playing at quit keeps its AudioStreamPlaybackWAV
+	# (and the AudioStreamWAV it references) alive past ObjectDB
+	# cleanup: exactly the 2 leaked instances seen on Windows exit.
 	stop_boiling()
+	for p in players:
+		if is_instance_valid(p):
+			p.stop()
+			p.stream = null
+	if is_instance_valid(boiling_player):
+		boiling_player.stop()
+		boiling_player.stream = null
+	streams.clear()
+
+
+func _exit_tree() -> void:
+	shutdown()
 
 
 func _wav(samples: PackedFloat32Array) -> AudioStreamWAV:
