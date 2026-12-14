@@ -73,7 +73,15 @@ try {
     if (-not $CheckOnly -and -not $NoLaunch) {
         if (Test-Path $ExePath) {
             Say 'Launching LakeSong.'
-            Start-Process $ExePath
+            # Godot writes engine output to the parent console, which
+            # interleaved with the updater text. Redirect game output
+            # to log files beside the exe instead: nothing is hidden,
+            # errors land in lakesong-launch-error.log, and the
+            # updater console stays clean and closes on success.
+            $OutLog = Join-Path $Folder 'lakesong-launch.log'
+            $ErrLog = Join-Path $Folder 'lakesong-launch-error.log'
+            Start-Process $ExePath -RedirectStandardOutput $OutLog -RedirectStandardError $ErrLog
+            Say "Game output log: $OutLog"
         } else {
             throw 'LakeSong.exe was not found after updating.'
         }
