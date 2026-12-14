@@ -1,0 +1,577 @@
+# LakeSong test report — 2026-12-14
+
+Environment: Godot 4.7.2.stable.mono.official (Linux x86_64) on the build
+machine, GDScript only. Evidence levels are kept separate: code presence,
+parsing, headless tests, rendered screenshots, untested areas.
+
+## Commands and results
+
+Import:
+`godot --headless --path . --import` → exit 0, 0 script errors.
+
+Parse checks (each exit 0, no warnings shown):
+`godot --headless --path . --check-only --script scripts/core.gd`
+`godot --headless --path . --check-only --script scripts/audio.gd`
+`godot --headless --path . --check-only --script scripts/main.gd`
+
+Self-test: `godot --headless --path . -- --selftest` → exit 0.
+Final lines: `PASS speech voice setting persists` /
+`SELFTEST RESULT: 41 passed, 0 failed`.
+Coverage: inventory add/take/describe, full campfire route (build, light,
+place pot, add puffballs and water, cook timer completion, eat), refusal
+cases, save/load round-trip (inventory, campfire, removed nodes, placed
+blocks), four menu buttons with terminal punctuation and connected signals,
+world surface checks, compass, procedural audio stream count, menu speech
+limited to title plus focused item, announcement-log dedupe and rotation
+at the 50-entry cap, sonar always naming the partner, spoken-map
+landmarks, selectable help and GPS entries, firestarter/torch crafting
+with refusal, and speech-voice setting persistence.
+
+Two-process direct connection (localhost):
+`godot --headless --path . -- --mp-host` and `-- --mp-client` →
+host exit 0, client exit 0.
+Host log: `MPTEST HOST PASS chat and gather received dry_grass=1`.
+Client log: `MPTEST CLIENT PASS inventory synced dry_grass=1`.
+Note: ENet (UDP) was tried first and failed in this sandbox because UDP
+sends return "Operation not permitted" (verified with a Python UDP loopback
+test; TCP loopback works). Transport was switched to WebSocket (TCP), still
+direct host/join by IP and port. The ENet failure is an environment limit,
+not evidence about ENet on user machines.
+
+Screenshots: `xvfb-run godot --path . --resolution 1280x720 -- --shots`
+→ exit 0, five 1280x720 PNGs in `screenshots/` (menu, clearing, lake,
+forest, camp), each `err=0`. Rendering fell back to OpenGL/llvmpipe under
+Xvfb. Menu, clearing, lake, and camp images were visually inspected during
+the build; two defects found and fixed (panel layout, washed-out palette).
+Final visual-comfort judgment belongs to the user.
+
+Windows export: `godot --headless --path . --export-release "Windows Desktop" ./LakeSong.exe`
+→ exit 1. Reason: export templates absent
+(`~/.local/share/godot/export_templates/4.7.2.stable.mono/windows_release_x86_64.exe`
+not found). Official templates archive is 1,281,349,702 bytes; not
+downloaded for usage economy. No .exe produced. Preset is configured.
+
+## Backups (each verified with `unzip -l`)
+
+- `backups/lakesong-stage1-2026-12-14.zip` — menu/world/speech code, parse-clean.
+- `backups/lakesong-stage2-2026-12-14.zip` — after self-test 31/31.
+- `backups/lakesong-stage3-2026-12-14.zip` — after multiplayer test pass.
+- `backups/lakesong-final-2026-12-14.zip` — project, docs, screenshots.
+- `backups/lakesong-pre-parity-2026-12-14.zip` — before the space-to-Godot
+  parity repair (8 files, verified with `unzip -l`, exit 0).
+- `backups/lakesong-parity-2026-12-14.zip` — after the parity repair.
+
+## Untested / unverified
+
+- Windows .exe: not exported (templates missing). Main-menu buttons in an
+  exported build are unverified; menu logic is verified headless and in
+  rendered screenshots only.
+- Built-in speech on Windows: code uses DisplayServer TTS with a no-voice
+  guard; this Linux machine has no TTS voice, so speech output itself is
+  unheard and unverified.
+- Partner playtest: not done. Blind playability is not claimed.
+- Joining from separate networks: untested; port forwarding or VPN may be
+  required. Localhost two-process connection is verified.
+- Long-session behavior, disconnect mid-cooking, and save compatibility
+  across future versions: untested.
+
+## Parity repair — 2026-12-14
+
+The space test version received fixes the Godot build lacked. Ported to the
+Godot build: sonar always names the partner first; help entries selectable
+and spoken one at a time instead of one read-all announcement; main menu
+speaks title plus focused item only; announcement log records all speech
+including menus, dedupes consecutive repeats, rotates at 50 entries, and is
+reviewable entry by entry (J); GPS panel (G) and spoken map (M); repeat
+last announcement (L) and stop speech (K); speech voice selection with
+persistence, plus stop-speech control in Options; button selection speech
+on mouse hover as well as keyboard focus; crafting inside the inventory
+screen with firestarter and torch recipes, have/need counts, and spoken
+refusals; scrolling panels; focus restored to the same entry after
+inventory/campfire rebuilds instead of jumping to the first button.
+
+Verification after the repair, Godot 4.7.2 standard build: import exit 0
+(after removing a stale mono-build `.godot` cache that made the standard
+build abort import with exit 134; the cache regenerates), `--check-only`
+exit 0 on all three scripts, self-test exit 0 with 41 passed and 0 failed,
+two-process localhost connection host exit 0 and client exit 0 with
+`MPTEST HOST PASS` and `MPTEST CLIENT PASS`, screenshots rendered exit 0
+(five 1280x720 PNGs; menu inspected after fixing a collapsed scroll panel
+found in the first rendered check).
+
+Still unverified: Windows .exe and its menu buttons (export templates
+absent), built-in speech audibility and voice list on Windows, partner
+playtest, separate-network joining, and visual comfort judgment by the
+user. Headless and rendered checks do not establish blind playability.
+
+## Windows export — 2026-12-14
+
+User authorized installing export templates and exporting. The project is
+GDScript-only, so the standard (non-mono) Godot 4.7.2 editor
+(4.7.2.stable.official.ed1daf0bf, 77,860,424-byte official Linux zip) and
+official standard export templates were used instead of the mono build,
+giving a single .exe with no .NET dependency. Templates archive
+Godot_v4.7.2-stable_export_templates.tpz: 1,281,349,702 bytes, curl
+exit 0, installed to ~/.local/share/godot/export_templates/4.7.2.stable/
+(version.txt: 4.7.2.stable). Preset changes: binary_format/architecture
+x86_64, binary_format/embed_pck=true, application/modify_resources=false,
+exclude_filter="screenshots/*".
+
+Export command: Godot_v4.7.2-stable_linux.x86_64 --headless --path .
+--export-release "Windows Desktop" ./LakeSong.exe → exit 0, final log
+lines "[ 74% ] savepack | Storing File: res://project.binary" and
+"[ DONE ] savepack" (export.log). Result: LakeSong.exe,
+109,330,904 bytes, PE32+ executable (GUI) x86-64 for MS Windows,
+SHA-256 346556a10e148d27ed9d6ec542af3878d7992ed6ad873cfeadf06d28a5d302e1.
+Self-test rerun after export: exit 0, SELFTEST RESULT: 41 passed, 0 failed.
+
+Export success only: the .exe has not been run on Windows. Menu buttons,
+built-in speech audibility/voices, and separate-network joining in the
+exported build remain unverified pending user/partner testing.
+
+## Pot softlock fix + jug + help key — 2026-12-14
+
+User testing of LakeSong.exe reported a softlock when the pot went on the
+campfire before water was added. Fix: campfire menu in every pot state
+(pot/cooking/done) offers Empty pot and Remove pot from campfire plus
+Close; water and puffballs add in any order; emptying returns uncooked
+ingredients; removing returns the pot to shared inventory with the fire
+still lit; a burned-down fire returns the pot to shared inventory.
+Jug added: empty jug at camp, replacement craftable in the inventory
+screen for two stone with spoken have/need refusal. At the lake shore (F):
+empty jug fills first, otherwise the pot fills directly; a full jug pours
+into a pot already on the campfire and returns empty. Jug empty/full state
+shows in inventory readout and status readout; jug is a shared-inventory
+item, so save/load and multiplayer sync carry it. Startup speech: main
+menu announces "LakeSong main menu. New Game. Press H for help." and game
+start announcement also contains "Press H for help."; both spoken and
+logged, no read-all.
+
+Evidence, standard Godot 4.7.2: pre-fix backup
+backups/lakesong-pre-pot-softlock-fix-2026-12-14.zip verified openable
+(20 files). Import exit 0; --check-only exit 0 on core/audio/main, no
+script/parse errors. Self-test exit 0: SELFTEST RESULT: 63 passed,
+0 failed (22 new checks: pot-first-no-water route to finished soup,
+remove/empty recovery, burn-down pot return, pot panel recovery options,
+direct pot fill, jug fill/pour into dry pot on fire, craft jug refusal
+and success, help-key phrase spoken and logged). Two-process localhost
+MP: host exit 0, client exit 0, MPTEST HOST PASS / MPTEST CLIENT PASS.
+Note: MP pair initially timed out with the previous 109 MB .exe inside
+the project folder and a pre-existing save; identical code passed in a
+clean copy, and the canonical pair passed after moving the old .exe out
+and clearing the test save. Re-export exit 0, final lines
+"[ 74% ] savepack" / "[ DONE ] savepack" (export.log). New LakeSong.exe:
+109,336,072 bytes, PE32+ x86-64 GUI for MS Windows, SHA-256
+03c4d32fc6c125d097f365ee5b610b7414d463062f2df41b95e996c88b54586e.
+
+Still unverified: running the new .exe on Windows, menu buttons and
+built-in speech in the exported build, partner playtest, separate-network
+joining. Export success is not Windows runtime verification.
+
+## Join cancel + LAN PIN discovery + memory leak check — 2026-12-14
+
+User reports: Join Game -> Join had no way to cancel; LakeSong took a
+huge chunk of RAM. LAN multiplayer wanted with one instance per computer.
+
+Join cancel: join screen and connecting/searching states always offer
+Cancel Join.; Escape cancels from anywhere on the join screen including
+with address/PIN field focused (_input before GUI). Cancel aborts the
+pending peer/search socket, returns to the main menu focused on
+Join Game., speaks/logs "Join cancelled." Timeout (20 s) and connection
+failure return the same way with spoken reason. No stuck connecting
+screen.
+
+LAN PIN discovery: host binds "*" (all interfaces, verified listening
+*:47770), generates a 6-digit PIN, speaks/logs LAN address + port +
+digit-spaced PIN at hosting and in status readout (T). Host broadcasts
+"LAKESONG1|<pin>|<port>" UDP broadcast to 255.255.255.255:47771 once per
+second until partner auth succeeds, hosting ends, or cancel. Join with
+PIN. binds UDP 47771, searches, matches PIN, connects to discovered
+host; wrong-PIN host and no-host timeouts speak guidance and return to
+menu. Manual Join by Address. (IP/port/PIN) remains secondary. Host
+validates presented PIN before admitting (pending-auth 5 s deadline);
+discovery match alone is not auth. Note: PIN travels in the LAN
+broadcast, so PIN is a joining convenience/check, not secrecy from LAN
+sniffers.
+
+Evidence: import exit 0; --check-only exit 0 core/audio/main; self-test
+exit 0, SELFTEST RESULT: 90 passed, 0 failed (join cancel/timeout/
+failure/Escape, PIN format/codec/validation, cancel during search,
+manual fallback). Two-process localhost MP from a clean client copy
+(editor project lock blocks a second editor instance on the same project
+folder; exported builds do not have that lock): host exit 0 MPTEST HOST
+PASS, client exit 0 MPTEST CLIENT PASS, with PIN auth ok=true. Wrong PIN
+live test: host present_pin ok=false, client never entered. Discovery
+live test in this sandbox: client bind err=0 on UDP 47771, broadcast not
+received (UDP blocked in sandbox, as with earlier ENet failure), MPTEST
+timeout. LAN discovery therefore NOT confirmed; in-person LAN test by
+user+partner remains required. Firewall: allow private-network UDP
+47771 + TCP 47770.
+
+Memory leak check (-- --leaktest, standing pre-delivery route: 300 panel/
+menu/speech cycles, 150 state rebuilds, 60 cooking+chat cycles, 50
+discovery start/stop+search-cancel cycles, chat/speech/audio phases;
+Performance object/resource/node/orphan counts + static/video memory).
+Before repair: baseline objects 3230, static_mem 43,384,466; state
+rebuilds drove static_mem to 72,587,188 (+18.5 MB over rebuild cycles);
+final static_mem 73,000,212. Root causes: every state change recreated
+all interactable/placed/campfire nodes with fresh meshes/materials;
+chat log unbounded; TTS voice list fetched per utterance; Forward+
+renderer, 4x MSAA, 4-split shadows.
+Repairs: cached meshes/materials, diff-based visual refresh (unchanged
+nodes kept), campfire visual rebuilt only on state change, chat capped
+at 100 lines, TTS voices cached, HUD text only on change, Engine.max_fps
+60, Compatibility renderer, 2x MSAA, single-split shadows.
+After repair headless: baseline objects 2527, static_mem 36,200,251;
+state rebuild cycles flat at 46,952,493 across all three cycles;
+discovery cycles flat (objects 2807 -> 2806); orphans 0 throughout;
+final static_mem 47,512,765. Audio playback objects are transient and
+free after playback (3007 -> 2828 after 2 s). Announcement log capped
+at 50 throughout.
+Rendered (Xvfb, editor binary, software rendering): video_mem flat after
+warmup, 71,699,213 before renderer change -> 57,012,029 after (-20%);
+baseline video_mem 66,497,685 -> 41,101,125. Peak RSS sampled externally
+749,152 KB before / 772,440 KB after — dominated by editor binary +
+llvmpipe software rendering in this sandbox, not representative of the
+exported .exe on Windows; single-instance Windows RAM remains to be
+confirmed by user testing. Screenshots re-rendered after renderer change
+and inspected: clearing view essentially unchanged.
+Limits: Linux headless/rendered checks cannot prove Windows RAM, TTS, or
+LAN behavior. No unbounded growth found after repair in tested routes.
+
+Re-export exit 0, final lines "[ 74% ] savepack" / "[ DONE ] savepack"
+(export.log). New LakeSong.exe: 109,348,376 bytes, PE32+ x86-64 GUI for
+MS Windows, SHA-256
+7607d7923636d83cd0d4821e637f008b34e1f314c229aecff0c7a56e89fefe49.
+Backups: lakesong-pre-join-cancel-fix-2026-12-14.zip (920,269 bytes,
+20 files, verified openable) before edits;
+lakesong-join-cancel-lan-pin-leak-fix-2026-12-14.zip after edits
+(source/docs; .exe not inside).
+Still unverified: running the new .exe on Windows, Windows RAM footprint,
+built-in speech, in-person LAN discovery/PIN join, partner playtest.
+
+## Facing-loop fix — 2026-12-14
+
+User report: loops "facing camp-" while soup is cooking.
+Root cause: _update_faced embedded fire.describe() in the campfire
+faced label; during cooking describe() contains the seconds-left
+countdown, so the label changed every second and re-announced
+"Facing campfire. Soup cooking..." with interrupting speech,
+truncating itself each second. Same-pattern audit found "Blocked."
+announced every frame while pushing into an obstacle (verbose level).
+Fixes: faced speech keyed on target identity with a stable label
+("campfire"), only on movement/turn/interaction change, suppressed
+while any panel owns focus; announce() drops identical text inside a
+4 s cooldown (direct speak() for focused buttons/readouts unaffected);
+cooking progress is one non-interrupting halfway note plus start and
+ready events (was every 15 s interrupting).
+Evidence: import exit 0; --check-only exit 0 core/audio/main; self-test
+exit 0, SELFTEST RESULT: 94 passed, 0 failed, including simulated full
+60 s cook facing campfire with per-tick panel/HUD refresh:
+COOKSPEAK facing=1 progress=1 ready=1, log exactly ["Facing
+campfire.", "Soup cooking. About 30 seconds left.", "The puffball
+mushroom soup is ready. 4 servings."]; identical-announcement dedupe
+and no-facing-speech-with-panel-open checks pass. Leak test exit 0:
+objects 2527 baseline, state rebuilds flat static_mem 46,969,108
+across cycles, orphans 0 throughout, final static_mem 47,529,368, log
+capped at 50. Two-process localhost MP (clean client copy,
+LAKESONG_MP_PIN set): host exit 0 MPTEST HOST PASS, client exit 0
+MPTEST CLIENT PASS, PIN auth ok=true.
+Re-export exit 0, final lines "[ 74% ] savepack" / "[ DONE ] savepack".
+New LakeSong.exe: 109,350,008 bytes, PE32+ x86-64 GUI for MS Windows,
+SHA-256 9c36d2f177952d371657e9fed92e4d2cbdbab0fa7ea42a6b79083c2a3b93f165.
+Backups: lakesong-pre-facing-loop-fix-2026-12-14.zip (1,003,997 bytes,
+23 files, verified openable) before edits;
+lakesong-facing-loop-fix-2026-12-14.zip after edits (source/docs;
+.exe not inside).
+Still unverified: Windows TTS behavior/RAM, in-person LAN
+discovery/PIN join, partner playtest.
+
+## Speech toggle vs stop-current fix — 2026-12-14
+
+User report: "Stop speech setting does not stop speech permanently when
+toggled. If it's intended to temporarily stop the narration, then make
+it into a keybind. If it's intended to be a toggled setting, make it
+into a toggled setting."
+Audit: Options "Stop speech." button and K key both called a temporary
+tts_stop(); no persistent speech on/off setting existed. The button in
+Options read as a setting but behaved as a momentary interrupt.
+Fixes, clearly separated:
+- Persistent Options toggle "Speech: On." / "Speech: Off."
+  (speech_enabled, saved in lakesong_settings.cfg, restored on launch).
+  Off immediately stops current TTS and clears the queue
+  (DisplayServer.tts_stop), and speak() then records text to the
+  announcement log/HUD label only — no built-in utterance for menus,
+  facing, events, readouts, or Test speech until turned On. Turning
+  Off logs/shows "Speech off." without speaking it; turning On speaks
+  "Speech on."
+- Temporary keybind K, labelled "Stop current speech (K)." in Options
+  and help: interrupts current utterance/queue only, setting unchanged;
+  next announcement speaks normally when Speech is On, stays silent
+  when Off. K works in menus/panels/in game, except while typing in a
+  text field (chat/address/port/PIN keep the letter K).
+- Ambiguous "Stop speech." label removed everywhere (code, help, README).
+Evidence: import exit 0; --check-only exit 0 core/audio/main; self-test
+exit 0, SELFTEST RESULT: 109 passed, 0 failed (15 new speech-control
+checks: toggle/stop-current labels present, ambiguous label absent,
+test speech speaks when On, Off not spoken but logged/shown, Off blocks
+speak/announce/test-speech, Off persists across settings reload, K
+while Off stays Off and silent, On announced, K while On keeps setting
+and next announcement speaks; SPEECHCTL spoken_count=91 enabled=true).
+Utterance acceptance counted in speak() before the headless return, so
+headless evidence covers the gate, not audible Windows TTS.
+Leak test exit 0: baseline objects 2530, state-rebuild cycles flat
+static_mem 47,049,968 across all three cycles, orphans 0 throughout,
+final static_mem 47,610,372, log capped at 50. Two-process localhost MP
+(clean client copy, LAKESONG_MP_PIN set): host exit 0 MPTEST HOST PASS,
+client exit 0 MPTEST CLIENT PASS, PIN auth ok=true.
+Re-export exit 0, final lines "[ 74% ] savepack" / "[ DONE ] savepack".
+New LakeSong.exe: 109,352,088 bytes, 2026-12-14 13:32 CST, PE32+
+x86-64 GUI for MS Windows, SHA-256
+dc92dc5aa84aaf98eac886235db1d7b6049b84487c9f6f36edcf0b72656ec8c0.
+Backups: lakesong-pre-speech-toggle-fix-2026-12-14.zip (1,005,826
+bytes, 23 files, verified openable) before edits;
+lakesong-speech-toggle-fix-2026-12-14.zip after edits (source/docs;
+.exe not inside).
+Still unverified: Windows TTS behavior/RAM, in-person LAN
+discovery/PIN join, partner playtest.
+
+## Boiling progress sound — 2026-12-14
+
+User direction: ticking countdown treated like a loading sound; boiling
+water gradually getting faster as closer to done, stopping when complete.
+Implementation: one reused positional AudioStreamPlayer3D at the campfire
+plays a 4-second seamless procedural loop (filtered-noise wash plus
+deterministic bubble chirps synthesized in code; no recorded/generated
+audio assets). Pitch scale rises smoothly 0.72 -> 1.70 with cooking
+progress, so effective bubble rate rises 5.04 -> 8.47 (halfway) ->
+11.85 bubbles/second near done; volume scale rises 0.55 -> 1.0 under the
+existing sound-volume setting, with inverse-distance attenuation.
+_sync_cooking_sound() is the single idempotent gate, called every frame
+and on state refresh/multiplayer sync; only real transitions start/stop,
+so refreshes and state broadcasts cannot stack duplicate loops. Clients
+count down locally between host broadcasts to drive the rate; completion
+and cancellation still come from host state. Stops on complete, empty
+pot, remove pot, fire burn-out, menu exit, disconnect return, and tree
+exit. Speech Off and Stop current speech (K) do not silence it. Sparse
+halfway/ready speech unchanged; no spoken countdown loop. Help entry
+describes the boiling speedup.
+Evidence: import exit 0; --check-only exit 0 core/audio/main; self-test
+exit 0, SELFTEST RESULT: 124 passed, 0 failed (15 new boiling checks:
+rate/pitch/volume monotonic, loop mode, help text, starts once across 30
+refresh/sync cycles, campfire position, pitch rises with progress,
+Speech Off + K do not stop it, stops on complete/empty/remove/fire-out/
+menu/disconnect; BOIL rate_start=5.04 rate_mid=8.47 rate_near=11.85
+pitch_start=0.72 pitch_mid=1.21 starts=6 stops=6 active=false).
+Leak test exit 0: baseline objects 2537, state rebuilds flat static_mem
+47,376,827 across cycles, cooking cycles boiling starts/stops
+20/20 -> 40/40 -> 60/60 with audio_children fixed at 11, orphans 0
+throughout, final static_mem 48,383,915, log capped at 50.
+Two-process localhost MP (clean client copy, LAKESONG_MP_PIN set): host
+exit 0 MPTEST HOST PASS, client exit 0 MPTEST CLIENT PASS, PIN auth
+ok=true.
+Re-export exit 0, final lines "[ 74% ] savepack" / "[ DONE ] savepack".
+New LakeSong.exe: 109,372,568 bytes, 2026-12-14 13:35 CST, PE32+
+x86-64 GUI for MS Windows, SHA-256
+9baab1d990eefd4f8de8b59d09a6c5da8fe85e2e89d54595a649d3b8b9ef1477.
+Backups: lakesong-pre-boiling-sound-2026-12-14.zip (1,008,304 bytes,
+23 files, verified openable) before edits;
+lakesong-boiling-sound-2026-12-14.zip after edits (source/docs;
+.exe not inside).
+Still unverified: Windows audibility of the boiling loop, Windows
+TTS/RAM, in-person LAN discovery/PIN join, partner playtest.
+
+## Focus-loss / rapid Enter fix — 2026-12-14
+
+User report: hitting Enter too fast deselects the entire menu and the
+menu must be clicked to re-access it; then keyboard access to the menu
+was lost entirely. Treated as a keyboard-access softlock.
+Root cause: inventory/campfire/log panel rebuilds queue-freed the
+focused button, and deferred focus restore could re-focus the dying
+button with the same text; when it freed a frame later, focus became
+null with no keyboard recovery. Rapid Enter could also activate the
+dying button again or chain into the next entry after a transition.
+Fixes:
+- Rebuilds mark removed controls dying (disabled, unfocusable,
+  mouse-ignored, excluded from entry lists) and restore focus
+  synchronously to the live replacement entry, preserving the same
+  entry or nearest index, never jumping to the top unexpectedly.
+- Focus guard every frame: while a menu/panel is open, null/invalid/
+  outside-panel focus recovers to the intended entry, spoken once.
+  Any key press (arrows, Tab, Enter, Escape, H, or any other key)
+  recovers focus immediately in _input before GUI handling; an Enter/
+  Space recovery press does not also activate. No panel at menu level
+  restores the main menu. Initial/return menu focus is guaranteed
+  (launch, show_menu, join cancel/timeout/failure, help/options back).
+- Rapid Enter lock: 180 ms after any activation that changes the open
+  panel or focused entry, plus same-entry debounce and re-entry/dying/
+  disabled guards. Rapid Enter/Escape after Resume/Close/chat submit
+  does not reopen chat/pause. Deliberate presses after the lock work.
+- Escape works from every panel including text fields (join cancel,
+  options back, help back, in-game close). H opens help from the main
+  menu and Escape returns to the menu focused. PIN/address fields
+  submit on Enter with the same lock.
+Evidence: import exit 0; --check-only exit 0 core/audio/main; self-test
+exit 0, SELFTEST RESULT: 152 passed, 0 failed (28 new focus checks:
+null-focus injection in menu, join, options, pause, campfire,
+inventory, chat, help, GPS, and log panels recovered by any key and
+by the frame guard to the intended entry; menu focus guaranteed from
+null; Enter recovery without activation then Enter activates; H/Escape
+help round trip; real arrow dispatch and arrow-from-null recovery;
+20x rapid Enter bursts in menu-to-options, options toggle, join
+cancel, inventory craft (exactly one craft), campfire build/light (no
+chaining), help, GPS, clear log (exactly once), and pause Resume, with
+focus valid inside the panel after every burst and after dying buttons
+freed; rapid Enter/Escape after Resume/close does not reopen chat/
+pause, deliberate Enter/Escape after the lock works;
+FOCUSGUARD recoveries=23).
+Leak test exit 0: baseline objects 2537, state rebuilds flat
+static_mem 47,597,317 across cycles, orphans 0 throughout, final
+static_mem 48,604,261, log capped at 50. Two-process localhost MP
+(clean client copy, LAKESONG_MP_PIN set): host exit 0 MPTEST HOST PASS,
+client exit 0 MPTEST CLIENT PASS, PIN auth ok=true.
+Re-export exit 0, final lines "[ 74% ] savepack" / "[ DONE ] savepack".
+New LakeSong.exe: 109,384,552 bytes, 2026-12-14 13:43 CST, PE32+
+x86-64 GUI for MS Windows, SHA-256
+3d0f329ce1f114187d8da1abf21246b3393fff29e760f41017097161c093b21f.
+Backups: lakesong-pre-focus-loss-fix-2026-12-14.zip (1,012,064 bytes,
+23 files, verified openable) before edits;
+lakesong-focus-loss-fix-2026-12-14.zip after edits (source/docs;
+.exe not inside).
+Still unverified: Windows focus behavior, Windows TTS/RAM, in-person
+LAN discovery/PIN join, partner playtest.
+
+## Escape/H key-scope and keybind audit — 2026-12-14
+
+User rule: Escape should only close menus and open the menu that has
+Save and Exit. H should only apply to the help menu. Correction:
+no keybind confusion is the priority; each key has one clear purpose,
+context differences only where standard/unambiguous, help list matches
+actual bindings exactly, focus recovery adds no hidden side effects
+beyond the key's stated purpose. Button labels secondary, only where
+a label states a keybind.
+
+Keybind audit (one purpose each):
+- W/A/S/D move; Q/Left and E/Right turn (documented pair); Up/Down look
+  in game, move menu selection in menus; Left/Right adjust a focused
+  slider in menus.
+- Space jump in game, activate selected item in menus. Enter opens chat
+  in game, activates selected item in menus, submits text fields.
+  Tab moves menu selection, sonar scan in game; N also sonar (documented
+  pair). Arrows/Tab/Enter/Space context differences are standard.
+- F interact/gather/open campfire menu. R place block. X remove placed
+  block. V change selected block. G GPS panel. M spoken map. J
+  announcement log. L repeat last announcement. K stop current speech
+  (temporary; types K in text fields). I inventory/crafting. T status.
+  C camp direction. P partner direction. B partner beacon on/off.
+- Escape only: closes the open menu one level (join cancel, options
+  back to its origin entry, help back to prior panel/entry, inventory,
+  campfire, GPS, log, chat, pause resume); in game with no menu open,
+  opens pause menu with Resume (Escape), Options, Save game, Save and
+  exit to menu; at main menu, no-op with focus kept. Escape never does
+  anything else, including from text fields and after focus loss.
+- H only: toggles help open/closed from main menu, in game, and over
+  any open panel, returning to the prior panel and entry on close;
+  types the letter H in text fields; does nothing else, including
+  after focus loss (recovery press opens/closes help only).
+- Focus recovery: next key first restores selection, then does only
+  that key's stated job; Enter/Space recovery does not also activate.
+- Keybind-labelled buttons state their key and do exactly the same
+  action: Help (H), Cancel Join (Escape), Resume (Escape), Close help
+  (H or Escape), Close chat/GPS/announcement log/campfire menu/
+  inventory (Escape), Stop current speech (K), Back to main/pause menu
+  (Escape). Ambiguous bare Exit/Back/Close labels removed; main menu
+  uses Exit game, pause uses Save game and Save and exit to menu.
+  Duplicate join Back button (same action as Cancel Join) removed.
+
+Evidence: import exit 0; --check-only exit 0 core/audio/main; self-test
+exit 0, SELFTEST RESULT: 176 passed, 0 failed (24 new key-scope checks:
+Escape main-menu no-op, H open/close return entry, options one-level
+return, join H/Escape/text-field H, Escape closes inventory/campfire/
+GPS/log/chat/pause, H returns to prior panel/entry, pause-options
+one-level return, Escape in game opens Save/Exit pause focused, H in
+game, focus-lost Escape/H no extra side effects, keybind labels present,
+ambiguous labels absent, help list names every bound key;
+KEYSCOPE pause_labels=["Resume (Escape).", "Options.", "Save game.",
+"Save and exit to menu."]).
+Leak test exit 0: baseline objects 2543, state rebuilds flat
+static_mem 47,868,528 across cycles, orphans 0 throughout, final
+static_mem 48,875,472, log capped at 50. Two-process localhost MP
+(clean client copy, LAKESONG_MP_PIN set): host exit 0 MPTEST HOST PASS,
+client exit 0 MPTEST CLIENT PASS, PIN auth ok=true.
+Re-export exit 0, final lines "[ 74% ] savepack" / "[ DONE ] savepack".
+New LakeSong.exe: 109,389,992 bytes, 2026-12-14 13:46 CST, PE32+
+x86-64 GUI for MS Windows, SHA-256
+49c594adc6c4938d610068179bcbb0abc7e7f99961726729239645beb6227124.
+Backups: lakesong-pre-key-scope-fix-2026-12-14.zip (1,018,509 bytes,
+23 files, verified openable) before edits;
+lakesong-key-scope-fix-2026-12-14.zip after edits (source/docs;
+.exe not inside).
+Still unverified: Windows focus/key behavior, Windows TTS/RAM,
+in-person LAN discovery/PIN join, partner playtest.
+
+## Rock clipping / stuck + gather crash investigation — 2026-12-14
+
+User reports: got stuck clipping in the rocks; game crashed not long
+after gathering firewood after getting stuck; crash not replicable.
+
+Root cause (stuck): movement used a point player with a 0.75 blocked
+radius around tree/stone centres and no escape once inside that
+radius — every move staying inside was refused, so the player wedged.
+Terrain collision also used floor() cells while voxel cubes are
+centred on integer coordinates, putting collision half a block away
+from the rendered rock/terrain. Placed blocks and berry bushes had
+no horizontal collision at all; campfire ring had none either.
+
+Fix: player cylinder (radius 0.35, height 1.7) against oriented-box
+solids for rocks (steppable), trunks, bushes, campfire, placed
+blocks (steppable), and steep terrain cells; cell lookup matches
+rendered voxel centres; substepped movement (0.05 steps) with axis
+sliding at any approach angle/speed/frame rate; moves that reduce
+existing penetration are always allowed; automatic depenetration to
+nearest free space (on top of the solid or sideways within 4 m),
+spoken once with a 4 s announce cooldown, checked every frame and
+on save load, state sync, and state change. Saved player position is
+now restored on host continue (validated/clamped) and depenetrated.
+Placing a block inside a rock/trunk/bush/campfire/steep cell is
+refused with the occupier named, inventory kept.
+
+Crash investigation: gather path audited (node removal/rebuild, faced
+target invalidation — now cleared after gather, inventory/state
+broadcast, audio/TTS, rapid/repeat F, gathering while overlapping,
+last node, autosave flush). No crash reproduced. One real leak found
+by the new gather/movement soak: resetting world data leaked a full
+set of visual holder nodes per save-load/new-game cycle (+192 nodes
+per cycle); holders are now freed before reset. Hardening: crash log
+ring buffer (last 40 action names only; no chat text, PIN, or
+addresses) flushed to user://lakesong_crash_log.txt on gather/state
+changes, clean-exit marker written on exit, previous unclean session
+detected at launch, location stated in help.
+
+Evidence: import exit 0; --check-only exit 0 core/audio/main;
+self-test exit 0, SELFTEST RESULT: 195 passed, 0 failed (19 new
+checks: rock approaches 192/192 across 8 stones x 8 angles x 3 step
+sizes with escape route in some direction, jump/land on/near every
+rock, tree/bush/campfire solid with slide escape, forced-overlap
+depenetration from rock/campfire/placed block spoken, sync placed
+block onto player, place-block-inside-rock refusal, save/load inside
+rock recovery, gather every node repeatedly, used-up/last node,
+rapid F firewood bounded, crash log flushed without PIN/chat,
+2000-step movement/gather/menu soak, orphans 0).
+Leak test exit 0: gather/movement soak cycles flat at objects 2579,
+nodes 546, orphans 0, static_mem ~48.33 MB across 3 cycles; final
+objects 2617, nodes 546, orphans 0, log capped at 50.
+Two-process localhost MP (clean client copy, PIN set): host exit 0
+MPTEST HOST PASS, client exit 0 MPTEST CLIENT PASS, PIN auth ok=true.
+Re-export exit 0, final lines "[ 74% ] savepack" / "[ DONE ] savepack".
+New LakeSong.exe: 109,405,304 bytes, 2026-12-14 14:00 CST, PE32+
+x86-64 GUI for MS Windows, SHA-256
+5cfa5905593ec4c25e8d9792a5630ec99b0fa414cd18e4d32df4f5b09fe144e9.
+Backups: lakesong-pre-rock-clipping-fix-2026-12-14.zip (1,022,148
+bytes, 23 files, verified openable) before edits;
+lakesong-rock-clipping-fix-2026-12-14.zip after edits (source/docs;
+.exe not inside).
+Still unverified: Windows collision/crash behavior, Windows TTS/RAM,
+in-person LAN discovery/PIN join, partner playtest. The reported
+crash remains unreproduced; if it recurs, lakesong_crash_log.txt in
+the user folder holds the last actions before the close.
