@@ -1,0 +1,1708 @@
+extends Node
+## Test runner: headless self-test, leak test, screenshot capture.
+## Separate Godot node; host is the LakeSong coordinator (scripts/main.gd).
+## State remains on the host and is forwarded through the proxies below,
+## so behavior is identical to the pre-refactor monolith.
+
+var host: Node
+
+const Core := preload("res://scripts/core.gd")
+const AudioScript := preload("res://scripts/audio.gd")
+const DEFAULT_PORT := 47770
+const HOST_BIND_ADDRESS := "*"  # all interfaces: LAN-accessible, not localhost-only
+const CAMP := Vector3(-5.0, 0.0, 1.0)
+const SAVE_PATH := "user://lakesong_save.json"
+const SETTINGS_PATH := "user://lakesong_settings.cfg"
+const CRASH_LOG_PATH := "user://lakesong_crash_log.txt"
+const LOG_MAX := 50
+
+var announce_amount:
+	get: return host.announce_amount
+	set(value): host.announce_amount = value
+var speech_voice_id:
+	get: return host.speech_voice_id
+	set(value): host.speech_voice_id = value
+var speech_enabled:
+	get: return host.speech_enabled
+	set(value): host.speech_enabled = value
+var keybind_settings:
+	get: return host.keybind_settings
+	set(value): host.keybind_settings = value
+var in_game:
+	get: return host.in_game
+	set(value): host.in_game = value
+var is_host:
+	get: return host.is_host
+	set(value): host.is_host = value
+var inv:
+	get: return host.inv
+	set(value): host.inv = value
+var fire:
+	get: return host.fire
+	set(value): host.fire = value
+var interactables:
+	get: return host.interactables
+	set(value): host.interactables = value
+var removed_ids:
+	get: return host.removed_ids
+	set(value): host.removed_ids = value
+var placed:
+	get: return host.placed
+	set(value): host.placed = value
+var crash_log_lines:
+	get: return host.crash_log_lines
+	set(value): host.crash_log_lines = value
+var depenetration_count:
+	get: return host.depenetration_count
+	set(value): host.depenetration_count = value
+var last_depenetrate_announce_msec:
+	get: return host.last_depenetrate_announce_msec
+	set(value): host.last_depenetrate_announce_msec = value
+var player_pos:
+	get: return host.player_pos
+	set(value): host.player_pos = value
+var yaw:
+	get: return host.yaw
+	set(value): host.yaw = value
+var pitch:
+	get: return host.pitch
+	set(value): host.pitch = value
+var vel_y:
+	get: return host.vel_y
+	set(value): host.vel_y = value
+var camera:
+	get: return host.camera
+	set(value): host.camera = value
+var audio:
+	get: return host.audio
+	set(value): host.audio = value
+var my_id:
+	get: return host.my_id
+	set(value): host.my_id = value
+var announce_label:
+	get: return host.announce_label
+	set(value): host.announce_label = value
+var menu_panel:
+	get: return host.menu_panel
+	set(value): host.menu_panel = value
+var join_panel:
+	get: return host.join_panel
+	set(value): host.join_panel = value
+var options_panel:
+	get: return host.options_panel
+	set(value): host.options_panel = value
+var keybind_panel:
+	get: return host.keybind_panel
+	set(value): host.keybind_panel = value
+var help_menu_button:
+	get: return host.help_menu_button
+	set(value): host.help_menu_button = value
+var pause_panel:
+	get: return host.pause_panel
+	set(value): host.pause_panel = value
+var fire_panel:
+	get: return host.fire_panel
+	set(value): host.fire_panel = value
+var inv_panel:
+	get: return host.inv_panel
+	set(value): host.inv_panel = value
+var chat_panel:
+	get: return host.chat_panel
+	set(value): host.chat_panel = value
+var chat_log:
+	get: return host.chat_log
+	set(value): host.chat_log = value
+var chat_input:
+	get: return host.chat_input
+	set(value): host.chat_input = value
+var speech_toggle_button:
+	get: return host.speech_toggle_button
+	set(value): host.speech_toggle_button = value
+var join_cancel_button:
+	get: return host.join_cancel_button
+	set(value): host.join_cancel_button = value
+var connecting:
+	get: return host.connecting
+	set(value): host.connecting = value
+var join_peer:
+	get: return host.join_peer
+	set(value): host.join_peer = value
+var join_time_left:
+	get: return host.join_time_left
+	set(value): host.join_time_left = value
+var pin_input:
+	get: return host.pin_input
+	set(value): host.pin_input = value
+var host_pin:
+	get: return host.host_pin
+	set(value): host.host_pin = value
+var searching:
+	get: return host.searching
+	set(value): host.searching = value
+var discovery_peer:
+	get: return host.discovery_peer
+	set(value): host.discovery_peer = value
+var fire_box:
+	get: return host.fire_box
+	set(value): host.fire_box = value
+var menu_buttons:
+	get: return host.menu_buttons
+	set(value): host.menu_buttons = value
+var options_back_button:
+	get: return host.options_back_button
+	set(value): host.options_back_button = value
+var help_panel:
+	get: return host.help_panel
+	set(value): host.help_panel = value
+var gps_panel:
+	get: return host.gps_panel
+	set(value): host.gps_panel = value
+var log_panel:
+	get: return host.log_panel
+	set(value): host.log_panel = value
+var help_box:
+	get: return host.help_box
+	set(value): host.help_box = value
+var gps_box:
+	get: return host.gps_box
+	set(value): host.gps_box = value
+var announcement_log:
+	get: return host.announcement_log
+	set(value): host.announcement_log = value
+var last_spoken:
+	get: return host.last_spoken
+	set(value): host.last_spoken = value
+var focus_guard_recoveries:
+	get: return host.focus_guard_recoveries
+	set(value): host.focus_guard_recoveries = value
+var activation_lock_until_msec:
+	get: return host.activation_lock_until_msec
+	set(value): host.activation_lock_until_msec = value
+var last_activation_msec:
+	get: return host.last_activation_msec
+	set(value): host.last_activation_msec = value
+var last_activation_text:
+	get: return host.last_activation_text
+	set(value): host.last_activation_text = value
+var faced_label:
+	get: return host.faced_label
+	set(value): host.faced_label = value
+var faced_id:
+	get: return host.faced_id
+	set(value): host.faced_id = value
+var faced_announced_id:
+	get: return host.faced_announced_id
+	set(value): host.faced_announced_id = value
+var last_announce_text:
+	get: return host.last_announce_text
+	set(value): host.last_announce_text = value
+var last_announce_msec:
+	get: return host.last_announce_msec
+	set(value): host.last_announce_msec = value
+var cook_half_announced:
+	get: return host.cook_half_announced
+	set(value): host.cook_half_announced = value
+var speech_spoken_count:
+	get: return host.speech_spoken_count
+	set(value): host.speech_spoken_count = value
+
+func _quit_clean(...args: Array):
+	return host.callv("_quit_clean", args)
+func _load_settings(...args: Array):
+	return host.speech_system.callv("_load_settings", args)
+func _save_settings(...args: Array):
+	return host.speech_system.callv("_save_settings", args)
+func _apply_settings(...args: Array):
+	return host.speech_system.callv("_apply_settings", args)
+func _bound_key(...args: Array):
+	return host.callv("_bound_key", args)
+func _key_name(...args: Array):
+	return host.callv("_key_name", args)
+func _action_for_key(...args: Array):
+	return host.callv("_action_for_key", args)
+func _refresh_keybind_labels(...args: Array):
+	return host.callv("_refresh_keybind_labels", args)
+func _open_keybinds(...args: Array):
+	return host.callv("_open_keybinds", args)
+func speak(...args: Array):
+	return host.speech_system.callv("speak", args)
+func stop_current_speech(...args: Array):
+	return host.speech_system.callv("stop_current_speech", args)
+func set_speech_enabled(...args: Array):
+	return host.speech_system.callv("set_speech_enabled", args)
+func announce(...args: Array):
+	return host.speech_system.callv("announce", args)
+func surface_at(...args: Array):
+	return host.world_system.callv("surface_at", args)
+func ground_top(...args: Array):
+	return host.world_system.callv("ground_top", args)
+func _overlapping_solid(...args: Array):
+	return host.world_system.callv("_overlapping_solid", args)
+func _depenetrate(...args: Array):
+	return host.world_system.callv("_depenetrate", args)
+func _build_world_data(...args: Array):
+	return host.world_system.callv("_build_world_data", args)
+func _refresh_interactable_visuals(...args: Array):
+	return host.world_system.callv("_refresh_interactable_visuals", args)
+func _build_campfire_visual(...args: Array):
+	return host.world_system.callv("_build_campfire_visual", args)
+func _refresh_placed_visuals(...args: Array):
+	return host.world_system.callv("_refresh_placed_visuals", args)
+func _is_dying(...args: Array):
+	return host.menu_system.callv("_is_dying", args)
+func _entry_text(...args: Array):
+	return host.menu_system.callv("_entry_text", args)
+func _visible_panel(...args: Array):
+	return host.menu_system.callv("_visible_panel", args)
+func _panel_entries(...args: Array):
+	return host.menu_system.callv("_panel_entries", args)
+func _focus_entry(...args: Array):
+	return host.menu_system.callv("_focus_entry", args)
+func _focus_owner_valid(...args: Array):
+	return host.menu_system.callv("_focus_owner_valid", args)
+func _focus_guard(...args: Array):
+	return host.menu_system.callv("_focus_guard", args)
+func all_panels(...args: Array):
+	return host.menu_system.callv("all_panels", args)
+func hide_panels(...args: Array):
+	return host.menu_system.callv("hide_panels", args)
+func show_panel(...args: Array):
+	return host.menu_system.callv("show_panel", args)
+func _open_options(...args: Array):
+	return host.menu_system.callv("_open_options", args)
+func show_menu(...args: Array):
+	return host.menu_system.callv("show_menu", args)
+func return_to_menu(...args: Array):
+	return host.menu_system.callv("return_to_menu", args)
+func any_panel_open(...args: Array):
+	return host.menu_system.callv("any_panel_open", args)
+func spoken_map(...args: Array):
+	return host.menu_system.callv("spoken_map", args)
+func _refresh_log_panel(...args: Array):
+	return host.menu_system.callv("_refresh_log_panel", args)
+func generate_pin(...args: Array):
+	return host.network_system.callv("generate_pin", args)
+func spoken_pin(...args: Array):
+	return host.network_system.callv("spoken_pin", args)
+func host_lan_address(...args: Array):
+	return host.network_system.callv("host_lan_address", args)
+func discovery_packet(...args: Array):
+	return host.network_system.callv("discovery_packet", args)
+func decode_discovery_packet(...args: Array):
+	return host.network_system.callv("decode_discovery_packet", args)
+func validate_pin(...args: Array):
+	return host.network_system.callv("validate_pin", args)
+func start_discovery_broadcast(...args: Array):
+	return host.network_system.callv("start_discovery_broadcast", args)
+func stop_discovery(...args: Array):
+	return host.network_system.callv("stop_discovery", args)
+func start_host(...args: Array):
+	return host.network_system.callv("start_host", args)
+func cancel_join(...args: Array):
+	return host.network_system.callv("cancel_join", args)
+func start_pin_search(...args: Array):
+	return host.network_system.callv("start_pin_search", args)
+func start_join(...args: Array):
+	return host.network_system.callv("start_join", args)
+func _tick_join_timeout(...args: Array):
+	return host.network_system.callv("_tick_join_timeout", args)
+func _on_connection_failed(...args: Array):
+	return host.network_system.callv("_on_connection_failed", args)
+func _enter_game(...args: Array):
+	return host.network_system.callv("_enter_game", args)
+func apply_action(...args: Array):
+	return host.network_system.callv("apply_action", args)
+func _do_gather(...args: Array):
+	return host.network_system.callv("_do_gather", args)
+func state_dict(...args: Array):
+	return host.network_system.callv("state_dict", args)
+func apply_state(...args: Array):
+	return host.network_system.callv("apply_state", args)
+func _after_state_change(...args: Array):
+	return host.network_system.callv("_after_state_change", args)
+func _sync_cooking_sound(...args: Array):
+	return host.network_system.callv("_sync_cooking_sound", args)
+func chat_rpc(...args: Array):
+	return host.network_system.callv("chat_rpc", args)
+func _save_game(...args: Array):
+	return host.network_system.callv("_save_game", args)
+func _load_save(...args: Array):
+	return host.network_system.callv("_load_save", args)
+func compass_name(...args: Array):
+	return host.input_system.callv("compass_name", args)
+func scan_surroundings(...args: Array):
+	return host.input_system.callv("scan_surroundings", args)
+func scan_text(...args: Array):
+	return host.input_system.callv("scan_text", args)
+func status_readout(...args: Array):
+	return host.input_system.callv("status_readout", args)
+func _refresh_fire_panel(...args: Array):
+	return host.menu_system.callv("_refresh_fire_panel", args)
+func _refresh_inv_panel(...args: Array):
+	return host.menu_system.callv("_refresh_inv_panel", args)
+func _input(...args: Array):
+	return host.callv("_input", args)
+func _unhandled_input(...args: Array):
+	return host.callv("_unhandled_input", args)
+func interact(...args: Array):
+	return host.input_system.callv("interact", args)
+func _process(...args: Array):
+	return host.callv("_process", args)
+func _try_move(...args: Array):
+	return host.input_system.callv("_try_move", args)
+func _update_faced(...args: Array):
+	return host.input_system.callv("_update_faced", args)
+func _update_hud(...args: Array):
+	return host.input_system.callv("_update_hud", args)
+
+func _run_selftest() -> void:
+	var counts = [0, 0]  # [passed, failed]; array so lambda captures by reference
+	var check = func(name: String, cond: bool) -> void:
+		if cond:
+			counts[0] += 1
+			print("PASS ", name)
+		else:
+			counts[1] += 1
+			print("FAIL ", name)
+
+	# Inventory logic.
+	var inv2: Core.Inventory = Core.Inventory.new()
+	inv2.add("dry_grass")
+	inv2.add("firewood", 2)
+	check.call("inventory counts", inv2.count("firewood") == 2)
+	check.call("inventory take refuses shortage", not inv2.take("stone"))
+	check.call("inventory describe", inv2.describe().contains("firewood: 2"))
+
+	# Campfire state machine, full cooking route.
+	var f: Core.Campfire = Core.Campfire.new()
+	check.call("light before build refused", f.light(inv2, "firestarter").contains("no unlit"))
+	check.call("build campfire", f.build(inv2).begins_with("Campfire built") and f.state == "built")
+	check.call("build consumes materials", inv2.count("dry_grass") == 0 and inv2.count("firewood") == 0)
+	inv2.add("firestarter")
+	check.call("light with firestarter", f.light(inv2, "firestarter").contains("lit") and f.state == "lit")
+	check.call("firestarter kept", inv2.count("firestarter") == 1)
+	check.call("place pot needs pot", f.place_pot(inv2).contains("needs the cooking pot"))
+	inv2.add("pot")
+	check.call("place pot", f.place_pot(inv2).begins_with("Pot placed") and f.state == "pot")
+	check.call("cook without ingredients refused", f.start_cooking().contains("needs water"))
+	inv2.add("puffball", 2)
+	inv2.add("water")
+	check.call("add puffball 1", f.add_puffball(inv2).contains("1 of 2"))
+	check.call("add puffball 2", f.add_puffball(inv2).contains("2 of 2"))
+	check.call("add water", f.add_water(inv2).begins_with("Water added"))
+	check.call("can cook", f.can_cook())
+	check.call("start cooking", f.start_cooking().contains("cooking") and f.state == "cooking")
+	check.call("eat before done refused", f.eat().contains("no finished soup"))
+	var ev = f.tick(Core.COOK_SECONDS + 1.0)
+	check.call("cooking completes on timer", ev.contains("ready") and f.state == "done" and f.servings == 4)
+	check.call("eat serving", f.eat().begins_with("Ate") and f.servings == 3)
+
+	# Softlock regression: pot placed before water was fetched. Ingredients
+	# in any order, remove-pot and empty-pot recovery, burn-down pot return.
+	var inv3: Core.Inventory = Core.Inventory.new()
+	inv3.add("dry_grass")
+	inv3.add("firewood", 2)
+	inv3.add("firestarter")
+	inv3.add("pot")
+	var f2: Core.Campfire = Core.Campfire.new()
+	f2.build(inv3)
+	f2.light(inv3, "firestarter")
+	check.call("pot placed with no water carried", f2.place_pot(inv3).begins_with("Pot placed") and f2.state == "pot" and not f2.water_in_pot)
+	check.call("add water refused with none carried, no trap", f2.add_water(inv3).contains("Fill the jug or the pot at the lake") and f2.state == "pot")
+	inv3.add("puffball", 2)
+	f2.add_puffball(inv3)
+	f2.add_puffball(inv3)
+	check.call("cook refused pot-first no water", f2.start_cooking().contains("needs water") and f2.state == "pot")
+	inv3.add("water")
+	check.call("water added after pot and puffballs", f2.add_water(inv3).begins_with("Water added") and f2.can_cook())
+	check.call("pot-first route cooks", f2.start_cooking().contains("cooking"))
+	check.call("pot-first route finishes", f2.tick(Core.COOK_SECONDS + 1.0).contains("ready") and f2.state == "done")
+	check.call("remove pot from done returns pot", f2.remove_pot(inv3).begins_with("Pot removed") and f2.state == "lit" and inv3.count("pot") == 1)
+	f2.place_pot(inv3)
+	inv3.add("puffball")
+	f2.add_puffball(inv3)
+	check.call("empty pot returns ingredients", f2.empty_pot(inv3).contains("returned") and inv3.count("puffball") == 1 and f2.state == "pot" and f2.puffballs_in_pot == 0)
+	check.call("remove empty pot recovery", f2.remove_pot(inv3).begins_with("Pot removed") and f2.state == "lit" and inv3.count("pot") == 1)
+	f2.place_pot(inv3)
+	var burn_ev = f2.tick(Core.FIRE_SECONDS + 1.0, inv3)
+	check.call("burn-down returns pot to inventory", burn_ev.contains("returned to the shared inventory") and f2.state == "none" and inv3.count("pot") == 1)
+	# Campfire panel in pot state always offers recovery options and Close.
+	fire = Core.Campfire.new()
+	fire.state = "pot"
+	_refresh_fire_panel()
+	var fire_labels: Array[String] = []
+	for b in fire_box.find_children("", "Button", true, false):
+		fire_labels.append(b.text)
+	check.call("pot panel offers add water", fire_labels.any(func(t: String) -> bool: return t.begins_with("Add water.")))
+	check.call("pot panel offers empty and remove pot", fire_labels.has("Empty pot.") and fire_labels.has("Remove pot from campfire."))
+	check.call("pot panel offers close", fire_labels.has("Close campfire menu (Escape)."))
+	# Jug routes: direct pot fill at lake, jug fill then pour into dry pot
+	# already on the fire, craftable replacement jug.
+	inv = Core.Inventory.new()
+	inv.add("pot")
+	check.call("direct pot fill at lake", _do_gather("lake").contains("Filled the cooking pot") and inv.count("pot_water") == 1 and inv.count("pot") == 0)
+	var f3: Core.Campfire = Core.Campfire.new()
+	inv.add("dry_grass")
+	inv.add("firewood", 2)
+	inv.add("firestarter")
+	f3.build(inv)
+	f3.light(inv, "firestarter")
+	check.call("filled pot placed with water", f3.place_pot(inv).contains("full of water") and f3.water_in_pot)
+	inv = Core.Inventory.new()
+	inv.add("jug")
+	inv.add("pot")
+	check.call("jug filled at lake first", _do_gather("lake").contains("Filled the jug") and inv.count("jug_water") == 1)
+	check.call("inventory readout shows full jug", inv.describe().contains("full jug of water: 1"))
+	var f4: Core.Campfire = Core.Campfire.new()
+	inv.add("dry_grass")
+	inv.add("firewood", 2)
+	inv.add("firestarter")
+	f4.build(inv)
+	f4.light(inv, "firestarter")
+	f4.place_pot(inv)
+	check.call("dry pot on fire before jug pour", f4.state == "pot" and not f4.water_in_pot)
+	check.call("jug pours into pot on campfire", f4.add_water(inv).contains("from the jug") and f4.water_in_pot and inv.count("jug") == 1 and inv.count("jug_water") == 0)
+	inv = Core.Inventory.new()
+	apply_action("craft_jug", {}, my_id)
+	check.call("craft jug refused without stone", inv.count("jug") == 0 and last_spoken.begins_with("Cannot craft jug."))
+	inv.add("stone", 2)
+	apply_action("craft_jug", {}, my_id)
+	check.call("craft jug in inventory action", inv.count("jug") == 1)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+
+	# Save/load round-trip through the real save file functions.
+	inv.add("puffball", 3)
+	fire = f
+	removed_ids["grass0"] = true
+	placed["1,1,1"] = "plank_block"
+	_save_game()
+	var saved_inv_count = inv.count("puffball")
+	inv = Core.Inventory.new()
+	fire = Core.Campfire.new()
+	removed_ids.clear()
+	placed.clear()
+	_load_save()
+	check.call("save/load inventory", inv.count("puffball") == saved_inv_count)
+	check.call("save/load campfire", fire.state == "done" and fire.servings == 3)
+	check.call("save/load removed nodes", removed_ids.has("grass0"))
+	check.call("save/load placed blocks", placed.get("1,1,1") == "plank_block")
+	# Clean the self-test save so a first real game starts fresh.
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+
+	# Menu buttons exist, labelled with terminal punctuation, signals wired.
+	check.call("menu has five buttons", menu_buttons.size() == 5)
+	var labels_ok = true
+	var signals_ok = true
+	for b in menu_buttons:
+		if not b.text.ends_with("."):
+			labels_ok = false
+		if b.pressed.get_connections().size() == 0:
+			signals_ok = false
+	check.call("menu button labels end with period", labels_ok)
+	check.call("menu button signals connected", signals_ok)
+
+	# World data sanity.
+	check.call("interactables generated", interactables.size() > 40)
+	check.call("lake surface is water", surface_at(10, 10) == "water")
+	check.call("camp surface is dirt", surface_at(-5, 1) == "dirt")
+	check.call("compass north", compass_name(Vector3(0, 0, -1)) == "north")
+	check.call("audio streams built", audio.streams.size() >= 18)
+	# Exit-leak regression: shutdown stops players and drops every
+	# stream reference, so no AudioStreamPlaybackWAV/AudioStreamWAV
+	# pair survives to ObjectDB cleanup. Tested on a throwaway audio
+	# node so the live one keeps working for later checks.
+	var probe_audio = AudioScript.new()
+	add_child(probe_audio)
+	probe_audio.play("success")
+	probe_audio.shutdown()
+	var probe_clear: bool = probe_audio.streams.is_empty() and probe_audio.boiling_player.stream == null
+	for pp in probe_audio.players:
+		probe_clear = probe_clear and pp.stream == null and not pp.playing
+	check.call("audio shutdown clears players and streams for clean exit", probe_clear)
+	remove_child(probe_audio)
+	probe_audio.free()
+
+	# Announcement log: menu speech is not read-all; log dedupes and rotates.
+	announcement_log.clear()
+	show_menu()
+	check.call("menu speaks title, focused item, and help key only", last_spoken == "LakeSong main menu. New Game. Press H for help.")
+	check.call("help key phrase logged at startup", announcement_log.has("LakeSong main menu. New Game. Press H for help."))
+	speak("Log entry A.")
+	speak("Log entry A.")
+	speak("Log entry B.")
+	check.call("announcement log dedupes consecutive", announcement_log.count("Log entry A.") == 1)
+	for i in 60:
+		speak("Rotation entry %d." % i)
+	check.call("announcement log rotates at cap", announcement_log.size() == LOG_MAX)
+	check.call("sonar always names partner", scan_text().contains("Partner not connected."))
+	check.call("spoken map names landmarks", spoken_map().contains("Lake Shore") and spoken_map().contains("Partner"))
+	var help_buttons = help_box.find_children("", "Button", true, false).size()
+	var gps_buttons = gps_box.find_children("", "Button", true, false).size()
+	check.call("help entries selectable", help_buttons >= 16)
+	check.call("gps targets selectable", gps_buttons == 6)
+	# Crafting in inventory actions, with refusals.
+	inv = Core.Inventory.new()
+	apply_action("craft_firestarter", {}, my_id)
+	check.call("craft firestarter refused without materials", inv.count("firestarter") == 0 and last_spoken.begins_with("Cannot craft firestarter."))
+	inv.add("stone")
+	inv.add("dry_grass", 2)
+	inv.add("firewood")
+	apply_action("craft_firestarter", {}, my_id)
+	apply_action("craft_torch", {}, my_id)
+	check.call("craft firestarter and torch", inv.count("firestarter") == 1 and inv.count("torch") == 1)
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	# Join cancel regression: Cancel Join always offered; cancel, timeout,
+	# and failure all return to the main menu focused on Join Game.
+	var join_labels: Array[String] = []
+	for b in join_panel.find_children("", "Button", true, false):
+		join_labels.append(b.text)
+	check.call("join screen offers cancel join", join_labels.has("Cancel Join (Escape)."))
+	check.call("join screen offers pin and manual join", join_labels.has("Join with PIN.") and join_labels.has("Join by Address."))
+	show_panel(join_panel)
+	cancel_join()
+	check.call("cancel join returns to menu", menu_panel.visible and not join_panel.visible)
+	check.call("cancel join focuses join game", get_viewport().gui_get_focus_owner() == menu_buttons[1])
+	check.call("cancel join spoken and logged", last_spoken == "Join cancelled." and announcement_log.has("Join cancelled."))
+	# Cancel while connecting (real peer to a dead local port).
+	start_join("127.0.0.1", 1)
+	check.call("connecting state keeps cancel focused", connecting and join_panel.visible and get_viewport().gui_get_focus_owner() == join_cancel_button)
+	cancel_join()
+	check.call("cancel while connecting aborts peer", not connecting and join_peer == null and multiplayer.multiplayer_peer == null)
+	check.call("cancel while connecting returns focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == menu_buttons[1])
+	# Escape cancels from the join screen.
+	show_panel(join_panel)
+	var esc = InputEventKey.new()
+	esc.keycode = KEY_ESCAPE
+	esc.pressed = true
+	_input(esc)
+	check.call("escape cancels join screen", menu_panel.visible and last_spoken == "Join cancelled.")
+	# Timeout returns with spoken reason and menu focus.
+	connecting = true
+	join_time_left = 0.01
+	_tick_join_timeout(0.02)
+	check.call("join timeout returns to menu", not connecting and menu_panel.visible and get_viewport().gui_get_focus_owner() == menu_buttons[1])
+	check.call("join timeout spoken and logged", last_spoken.begins_with("Connection timed out.") and announcement_log.has(last_spoken))
+	# Connection failure returns with spoken reason and menu focus.
+	connecting = true
+	_on_connection_failed()
+	check.call("join failure returns to menu", not connecting and menu_panel.visible and get_viewport().gui_get_focus_owner() == menu_buttons[1])
+	check.call("join failure spoken and logged", last_spoken.begins_with("Connection failed.") and announcement_log.has(last_spoken))
+	# LAN PIN discovery: format, packet codec, validation, cancel search.
+	var pin = generate_pin()
+	check.call("pin is six digits", pin.length() == 6 and pin.is_valid_int())
+	check.call("spoken pin digit friendly", spoken_pin("123456") == "1 2 3 4 5 6")
+	var decoded = decode_discovery_packet(discovery_packet("123456", DEFAULT_PORT))
+	check.call("discovery packet round trip", decoded.get("pin", "") == "123456" and int(decoded.get("port", 0)) == DEFAULT_PORT)
+	check.call("discovery packet rejects garbage", decode_discovery_packet("hello".to_utf8_buffer()).is_empty())
+	check.call("discovery packet rejects bad pin", decode_discovery_packet("LAKESONG1|12|47770".to_utf8_buffer()).is_empty())
+	host_pin = "123456"
+	check.call("host validates correct pin", validate_pin("123456"))
+	check.call("host rejects wrong pin", not validate_pin("654321"))
+	check.call("host bind is LAN accessible", HOST_BIND_ADDRESS == "*")
+	check.call("host lan address lookup returns string", host_lan_address() is String)
+	start_pin_search("123456")
+	check.call("pin search is cancellable state", searching and connecting and join_panel.visible and get_viewport().gui_get_focus_owner() == join_cancel_button)
+	cancel_join()
+	check.call("cancel during pin search cleans socket", not searching and not connecting and discovery_peer == null and menu_panel.visible and get_viewport().gui_get_focus_owner() == menu_buttons[1])
+	start_pin_search("12")
+	check.call("short pin refused without search", not searching and last_spoken.begins_with("Enter the 6-digit LAN PIN"))
+	# Manual fallback still starts and cancels.
+	start_join("127.0.0.1", 1, "123456")
+	check.call("manual address join cancellable", connecting and join_panel.visible)
+	cancel_join()
+	check.call("manual join cancel returns focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == menu_buttons[1])
+	# Facing-loop regression: full cook facing the campfire, no movement.
+	# Facing announced at most once; cooking progress bounded (halfway
+	# note plus ready event), despite per-tick state/HUD refresh.
+	fire = Core.Campfire.new()
+	fire.state = "cooking"
+	fire.cook_left = Core.COOK_SECONDS
+	fire.fire_left = 600.0
+	player_pos = Vector3(-5.0, 1.5, 4.0)
+	yaw = 0.0
+	pitch = 0.0
+	faced_id = ""
+	faced_announced_id = ""
+	faced_label = ""
+	cook_half_announced = false
+	last_announce_text = ""
+	last_announce_msec = -100000
+	announcement_log.clear()
+	in_game = true
+	is_host = true
+	hide_panels()
+	for i in 140:
+		_process(0.5)
+		_refresh_fire_panel()
+		_update_hud()
+	var facing_count = 0
+	var progress_count = 0
+	var ready_count = 0
+	for entry in announcement_log:
+		if entry.begins_with("Facing campfire"):
+			facing_count += 1
+		if entry.begins_with("Soup cooking. About"):
+			progress_count += 1
+		if entry.contains("soup is ready"):
+			ready_count += 1
+	print("COOKSPEAK facing=%d progress=%d ready=%d state=%s log=%s" % [facing_count, progress_count, ready_count, fire.state, str(announcement_log)])
+	check.call("no facing loop while cooking", facing_count == 1)
+	check.call("cooking progress bounded", progress_count == 1 and ready_count == 1 and fire.state == "done")
+	check.call("boiling stops on complete", not audio.boiling_active and not audio.boiling_player.playing)
+	# Boiling progress sound: rate/pitch/volume monotonic, one reused
+	# positional player, idempotent sync, independent of speech controls.
+	var rate_start: float = audio.boiling_bubble_rate(0.0)
+	var rate_mid: float = audio.boiling_bubble_rate(0.5)
+	var rate_near: float = audio.boiling_bubble_rate(0.95)
+	check.call("boiling rate monotonic", rate_start < rate_mid and rate_mid < rate_near)
+	check.call("boiling pitch monotonic", audio.boiling_pitch(0.0) < audio.boiling_pitch(0.5) and audio.boiling_pitch(0.5) < audio.boiling_pitch(1.0))
+	check.call("boiling volume monotonic", audio.boiling_volume_scale(0.0) < audio.boiling_volume_scale(0.5) and audio.boiling_volume_scale(0.5) < audio.boiling_volume_scale(1.0))
+	check.call("boiling stream loops", audio.streams["boiling_loop"].loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	var help_texts: Array[String] = []
+	for b in help_box.find_children("", "Button", true, false):
+		help_texts.append(b.text)
+	check.call("help describes boiling speedup", help_texts.any(func(e: String) -> bool: return e.contains("boiling water") and e.contains("gradually faster")))
+	in_game = true
+	is_host = true
+	fire = Core.Campfire.new()
+	fire.state = "cooking"
+	fire.cook_left = Core.COOK_SECONDS
+	fire.fire_left = 600.0
+	var boil_starts: int = audio.boiling_start_count
+	for i in 30:
+		_sync_cooking_sound()
+		_after_state_change()
+		apply_state(state_dict())
+	check.call("boiling starts once despite refresh sync", audio.boiling_active and audio.boiling_player.playing and audio.boiling_start_count == boil_starts + 1)
+	check.call("boiling player at campfire", audio.boiling_player.global_position.distance_to(CAMP + Vector3(0.0, 0.7, 0.0)) < 0.01)
+	var pitch_start: float = audio.boiling_player.pitch_scale
+	fire.cook_left = Core.COOK_SECONDS * 0.5
+	_sync_cooking_sound()
+	var pitch_mid: float = audio.boiling_player.pitch_scale
+	fire.cook_left = Core.COOK_SECONDS * 0.05
+	_sync_cooking_sound()
+	check.call("boiling pitch rises with progress", pitch_start < pitch_mid and pitch_mid < audio.boiling_player.pitch_scale)
+	var prior_speech_for_boil = speech_enabled
+	set_speech_enabled(false)
+	stop_current_speech()
+	check.call("speech off and K do not stop boiling", audio.boiling_active and audio.boiling_player.playing)
+	set_speech_enabled(prior_speech_for_boil)
+	# Cancel routes each stop the loop immediately.
+	fire.empty_pot(inv)
+	_sync_cooking_sound()
+	check.call("boiling stops on empty pot", not audio.boiling_active and not audio.boiling_player.playing)
+	fire.state = "cooking"
+	fire.cook_left = 30.0
+	_sync_cooking_sound()
+	fire.remove_pot(inv)
+	_sync_cooking_sound()
+	check.call("boiling stops on remove pot", not audio.boiling_active and not audio.boiling_player.playing)
+	fire.state = "cooking"
+	fire.cook_left = 30.0
+	fire.fire_left = 0.01
+	_sync_cooking_sound()
+	fire.tick(0.02, inv)
+	_sync_cooking_sound()
+	check.call("boiling stops when fire burns out", fire.state == "none" and not audio.boiling_active and not audio.boiling_player.playing)
+	fire.state = "cooking"
+	fire.cook_left = 30.0
+	fire.fire_left = 600.0
+	_sync_cooking_sound()
+	show_menu()
+	check.call("boiling stops on menu exit", not in_game and not audio.boiling_active and not audio.boiling_player.playing)
+	in_game = true
+	_sync_cooking_sound()
+	return_to_menu("Disconnected from host.")
+	check.call("boiling stops on disconnect return", not in_game and not audio.boiling_active and not audio.boiling_player.playing)
+	print("BOIL rate_start=%.2f rate_mid=%.2f rate_near=%.2f pitch_start=%.2f pitch_mid=%.2f starts=%d stops=%d active=%s" % [rate_start, rate_mid, rate_near, pitch_start, pitch_mid, audio.boiling_start_count, audio.boiling_stop_count, str(audio.boiling_active)])
+	# Identical periodic announcements are deduped inside cooldown.
+	announcement_log.clear()
+	last_announce_text = ""
+	var prior_amount = announce_amount
+	announce_amount = 2
+	for i in 20:
+		announce("Blocked.", 2)
+	announce_amount = prior_amount
+	check.call("identical announcements deduped", announcement_log.count("Blocked.") == 1)
+	# No facing speech while a panel owns focus.
+	faced_id = ""
+	faced_announced_id = ""
+	announcement_log.clear()
+	show_panel(fire_panel)
+	_update_faced()
+	check.call("no facing speech with panel open", not announcement_log.any(func(e: String) -> bool: return e.begins_with("Facing")))
+	hide_panels()
+	in_game = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	# Speech controls: persistent Speech: On/Off toggle vs temporary
+	# Stop current speech (K). Off blocks every utterance (log/HUD still
+	# record); K interrupts only, next announcement speaks if On.
+	var prior_speech_enabled = speech_enabled
+	set_speech_enabled(true)
+	var option_labels: Array[String] = []
+	for b in options_panel.find_children("", "Button", true, false):
+		option_labels.append(b.text)
+	check.call("options has speech on toggle", option_labels.has("Speech: On."))
+	check.call("options has stop current speech K", option_labels.has("Stop current speech (K)."))
+	check.call("options has no ambiguous stop speech", not option_labels.has("Stop speech."))
+	var spoken_before = speech_spoken_count
+	speak("LakeSong speech test. The clearing is ready.")
+	check.call("test speech speaks when on", speech_spoken_count == spoken_before + 1)
+	set_speech_enabled(false)
+	check.call("speech off not spoken", speech_spoken_count == spoken_before + 1)
+	check.call("speech off logged and shown", announcement_log.has("Speech off.") and announce_label.text == "Speech off.")
+	check.call("speech toggle label off", speech_toggle_button.text == "Speech: Off.")
+	spoken_before = speech_spoken_count
+	speak("Menu item while off.")
+	last_announce_text = ""
+	announce("Event while off.", 0)
+	speak("LakeSong speech test. The clearing is ready.")
+	check.call("speech off blocks speak announce test", speech_spoken_count == spoken_before)
+	check.call("speech off still logs visually", announcement_log.has("Menu item while off.") and announcement_log.has("Event while off."))
+	# Persistence: saved Off reloads as Off.
+	speech_enabled = true
+	_load_settings()
+	check.call("speech off persists reload", not speech_enabled and speech_toggle_button.text == "Speech: Off.")
+	# K while Off: temporary stop only, setting stays Off, still silent.
+	var k_event = InputEventKey.new()
+	k_event.keycode = KEY_K
+	k_event.pressed = true
+	_input(k_event)
+	check.call("K while off stays off", not speech_enabled and announce_label.text == "Current speech stopped.")
+	spoken_before = speech_spoken_count
+	speak("Still silent after K.")
+	check.call("K while off does not re-enable", speech_spoken_count == spoken_before)
+	# Turning On announces and restores speech.
+	set_speech_enabled(true)
+	check.call("speech on announced", last_spoken == "Speech on." and speech_toggle_button.text == "Speech: On.")
+	# K while On: temporary only, next announcement speaks normally.
+	_input(k_event)
+	check.call("K while on keeps setting on", speech_enabled)
+	spoken_before = speech_spoken_count
+	speak("Next announcement after K.")
+	check.call("next announcement speaks after K", speech_spoken_count == spoken_before + 1)
+	print("SPEECHCTL spoken_count=%d enabled=%s log_tail=%s" % [speech_spoken_count, str(speech_enabled), str(announcement_log.slice(maxi(0, announcement_log.size() - 4)))])
+	if speech_enabled != prior_speech_enabled:
+		set_speech_enabled(prior_speech_enabled)
+	else:
+		_save_settings()
+	# Voice setting persists.
+	var prior_voice = speech_voice_id
+	speech_voice_id = "selftest-voice"
+	_save_settings()
+	speech_voice_id = ""
+	_load_settings()
+	check.call("speech voice setting persists", speech_voice_id == "selftest-voice")
+	speech_voice_id = prior_voice
+	_save_settings()
+
+	# Focus-loss regression: rapid Enter must never deselect a menu, and
+	# null focus in any panel recovers by keyboard alone, no mouse.
+	set_speech_enabled(true)
+	var reset_lock = func() -> void:
+		activation_lock_until_msec = 0
+		last_activation_msec = Time.get_ticks_msec() - 1000
+		last_activation_text = ""
+	var burst = func() -> bool:
+		# 20 rapid Enter activations on whatever entry has focus.
+		for i in 20:
+			var owner = get_viewport().gui_get_focus_owner()
+			if owner is Button:
+				(owner as Button).pressed.emit()
+			elif _visible_panel() != null:
+				return false
+			else:
+				break
+			var p2 = _visible_panel()
+			if p2 != null and not _focus_owner_valid(p2):
+				return false
+		return true
+	var focus_text = func(panel: Control, text: String) -> bool:
+		for e in _panel_entries(panel):
+			if _entry_text(e).begins_with(text):
+				return _focus_entry(panel, e, true)
+		return false
+	var owner_text = func() -> String:
+		var owner = get_viewport().gui_get_focus_owner()
+		return _entry_text(owner) if owner != null else ""
+	var make_key = func(k: int) -> InputEventKey:
+		var e = InputEventKey.new()
+		e.keycode = k
+		e.pressed = true
+		return e
+	# Null-focus injection in every panel: any key recovers immediately
+	# to the intended entry, and the per-frame guard recovers on its own.
+	fire = Core.Campfire.new()
+	_refresh_fire_panel()
+	_refresh_inv_panel()
+	announcement_log.assign(["Focus entry A.", "Focus entry B."])
+	_refresh_log_panel()
+	var null_panels = [
+		[menu_panel, "Join Game."], [join_panel, "Cancel Join (Escape)."],
+		[options_panel, "Speech rate."], [pause_panel, "Resume (Escape)."],
+		[fire_panel, "Close campfire menu (Escape)."], [inv_panel, "Close inventory (Escape)."],
+		[chat_panel, "Chat message."], [help_panel, "Close help (H or Escape)."],
+		[gps_panel, "GPS: Camp."], [log_panel, "Close announcement log (Escape)."],
+	]
+	var null_key_ok = true
+	var null_frame_ok = true
+	for spec in null_panels:
+		var panel: Control = spec[0]
+		var wanted: String = spec[1]
+		in_game = panel != menu_panel and panel != join_panel and panel != options_panel
+		reset_lock.call()
+		show_panel(panel)
+		if not focus_text.call(panel, wanted):
+			null_key_ok = false
+			continue
+		get_viewport().gui_release_focus()
+		if get_viewport().gui_get_focus_owner() != null:
+			null_key_ok = false
+		_input(make_key.call(KEY_DOWN))
+		if not _focus_owner_valid(panel) or owner_text.call() != wanted:
+			null_key_ok = false
+			print("FAILDETAIL null-key panel=", panel.name, " owner=", owner_text.call(), " wanted=", wanted)
+		get_viewport().gui_release_focus()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		if not _focus_owner_valid(panel) or owner_text.call() != wanted:
+			null_frame_ok = false
+			print("FAILDETAIL null-frame panel=", panel.name, " owner=", owner_text.call(), " wanted=", wanted)
+	check.call("null focus any-key recovery every panel", null_key_ok)
+	check.call("null focus guard recovery every panel", null_frame_ok)
+	# Initial menu focus guaranteed even from no panel + null focus.
+	in_game = false
+	hide_panels()
+	get_viewport().gui_release_focus()
+	_focus_guard()
+	check.call("menu focus guaranteed from null", menu_panel.visible and owner_text.call() == "New Game.")
+	# Enter recovery press does not also activate; next Enter works.
+	reset_lock.call()
+	focus_text.call(menu_panel, "Join Game.")
+	get_viewport().gui_release_focus()
+	_input(make_key.call(KEY_ENTER))
+	check.call("enter recovers focus without activating", menu_panel.visible and owner_text.call() == "Join Game.")
+	reset_lock.call()
+	Input.parse_input_event(make_key.call(KEY_ENTER))
+	var enter_release = InputEventKey.new()
+	enter_release.keycode = KEY_ENTER
+	enter_release.pressed = false
+	Input.parse_input_event(enter_release)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("enter activates after recovery", join_panel.visible and owner_text.call() == "Join with PIN.")
+	# H recovers/opens help from menu; Escape returns to menu focused.
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape returns from join focused", menu_panel.visible and owner_text.call() == "Join Game.")
+	get_viewport().gui_release_focus()
+	_input(make_key.call(KEY_H))
+	check.call("H recovers and opens help", help_panel.visible and _focus_owner_valid(help_panel))
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape from help returns menu focused", menu_panel.visible and _focus_owner_valid(menu_panel))
+	# Real arrow dispatch moves one step; arrow from null focus recovers.
+	reset_lock.call()
+	show_menu()
+	Input.parse_input_event(make_key.call(KEY_DOWN))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("arrow moves menu focus one step", owner_text.call() == "Join Game.")
+	get_viewport().gui_release_focus()
+	Input.parse_input_event(make_key.call(KEY_DOWN))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("arrow from null focus recovers in menu", menu_panel.visible and _focus_owner_valid(menu_panel))
+	# Rapid Enter bursts: menu transition, join cancel, options toggle.
+	var amount_before = announce_amount
+	reset_lock.call()
+	show_menu()
+	focus_text.call(menu_panel, "Options.")
+	check.call("rapid enter menu to options focus kept", burst.call() and options_panel.visible and owner_text.call() == "Announcement amount." and announce_amount == amount_before)
+	reset_lock.call()
+	check.call("rapid enter options toggle once", burst.call() and options_panel.visible and announce_amount == (amount_before + 1) % 3 and _focus_owner_valid(options_panel))
+	announce_amount = amount_before
+	_apply_settings()
+	reset_lock.call()
+	show_panel(join_panel)
+	focus_text.call(join_panel, "Cancel Join (Escape).")
+	check.call("rapid enter join cancel focus kept", burst.call() and menu_panel.visible and owner_text.call() == "Join Game.")
+	# Inventory crafting rebuild burst: exactly one craft, focus kept
+	# on the replacement entry even after dying buttons are freed.
+	in_game = true
+	inv = Core.Inventory.new()
+	inv.add("stone")
+	inv.add("dry_grass")
+	_refresh_inv_panel()
+	reset_lock.call()
+	show_panel(inv_panel)
+	focus_text.call(inv_panel, "Craft firestarter.")
+	check.call("rapid enter craft once focus kept", burst.call() and inv.count("firestarter") == 1 and owner_text.call().begins_with("Craft firestarter."))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("craft focus survives dying free", inv_panel.visible and _focus_owner_valid(inv_panel) and owner_text.call().begins_with("Craft firestarter."))
+	# Campfire rebuild bursts: build does not chain into light, light
+	# does not chain into place pot.
+	inv = Core.Inventory.new()
+	inv.add("dry_grass")
+	inv.add("firewood", 2)
+	inv.add("firestarter")
+	fire = Core.Campfire.new()
+	_refresh_fire_panel()
+	reset_lock.call()
+	show_panel(fire_panel)
+	focus_text.call(fire_panel, "Build campfire.")
+	check.call("rapid enter build once no chain light", burst.call() and fire.state == "built" and owner_text.call() == "Light with firestarter.")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("build focus survives dying free", fire_panel.visible and _focus_owner_valid(fire_panel) and owner_text.call() == "Light with firestarter.")
+	reset_lock.call()
+	check.call("rapid enter light once no chain pot", burst.call() and fire.state == "lit" and owner_text.call() == "Place pot on campfire.")
+	# Help/GPS/log bursts keep focus; clear log exactly once.
+	reset_lock.call()
+	show_panel(help_panel)
+	focus_text.call(help_panel, "Movement:")
+	check.call("rapid enter help focus kept", burst.call() and help_panel.visible and owner_text.call().begins_with("Movement:"))
+	reset_lock.call()
+	show_panel(gps_panel)
+	focus_text.call(gps_panel, "GPS: Camp.")
+	check.call("rapid enter gps focus kept", burst.call() and gps_panel.visible and owner_text.call() == "GPS: Camp.")
+	announcement_log.assign(["Focus entry A.", "Focus entry B."])
+	_refresh_log_panel()
+	reset_lock.call()
+	show_panel(log_panel)
+	focus_text.call(log_panel, "Clear log.")
+	check.call("rapid enter clear log once focus kept", burst.call() and announcement_log.count("Announcement log cleared.") == 1 and owner_text.call() == "Clear log.")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("clear log focus survives dying free", log_panel.visible and _focus_owner_valid(log_panel) and owner_text.call() == "Clear log.")
+	# Pause Resume burst closes once; rapid Enter/Escape do not reopen
+	# chat/pause; deliberate Enter/Escape after the lock work.
+	reset_lock.call()
+	show_panel(pause_panel)
+	focus_text.call(pause_panel, "Resume (Escape).")
+	check.call("rapid enter resume closes once", burst.call() and not any_panel_open())
+	_unhandled_input(make_key.call(KEY_ENTER))
+	check.call("rapid enter after resume no chat", not chat_panel.visible)
+	reset_lock.call()
+	_unhandled_input(make_key.call(KEY_ENTER))
+	check.call("enter opens chat focused", chat_panel.visible and owner_text.call() == "Chat message.")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape closes chat", not any_panel_open())
+	_unhandled_input(make_key.call(KEY_ESCAPE))
+	check.call("rapid escape after close no pause", not pause_panel.visible)
+	reset_lock.call()
+	_unhandled_input(make_key.call(KEY_ESCAPE))
+	check.call("escape opens pause focused", pause_panel.visible and owner_text.call() == "Resume (Escape).")
+
+	# Key-scope matrix: Escape only closes the open menu one level, or
+	# opens the Save/Exit pause menu in game with no menu open. H only
+	# toggles help (typing H in text fields). No other side effects.
+	reset_lock.call()
+	in_game = false
+	show_menu()
+	focus_text.call(menu_panel, "Join Game.")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape at main menu is no-op focus kept", menu_panel.visible and owner_text.call() == "Join Game.")
+	_input(make_key.call(KEY_H))
+	check.call("H opens help from main menu", help_panel.visible)
+	_input(make_key.call(KEY_H))
+	check.call("H closes help returns prior entry", menu_panel.visible and owner_text.call() == "Join Game.")
+	# Options one level: menu -> options -> Escape -> menu entry.
+	reset_lock.call()
+	focus_text.call(menu_panel, "Options.")
+	_open_options(menu_panel)
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape closes options to menu entry", menu_panel.visible and owner_text.call() == "Options.")
+	# Join: H opens help over join, Escape returns to join entry;
+	# H in PIN field types instead of opening help; Escape cancels.
+	reset_lock.call()
+	show_panel(join_panel)
+	focus_text.call(join_panel, "Cancel Join (Escape).")
+	_input(make_key.call(KEY_H))
+	check.call("H opens help from join", help_panel.visible)
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape closes help back to join entry", join_panel.visible and owner_text.call() == "Cancel Join (Escape).")
+	_focus_entry(join_panel, pin_input, true)
+	_input(make_key.call(KEY_H))
+	check.call("H in PIN field does not open help", join_panel.visible and not help_panel.visible)
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape in PIN field cancels join", menu_panel.visible and owner_text.call() == "Join Game.")
+	# In-game panels: Escape closes each; H opens help and returns.
+	in_game = true
+	_refresh_fire_panel()
+	_refresh_inv_panel()
+	announcement_log.assign(["Key entry."])
+	_refresh_log_panel()
+	var esc_panels = [
+		[inv_panel, "Close inventory (Escape)."], [fire_panel, "Close campfire menu (Escape)."],
+		[gps_panel, "Close GPS (Escape)."], [log_panel, "Close announcement log (Escape)."],
+		[chat_panel, "Close chat (Escape)."], [pause_panel, "Resume (Escape)."],
+	]
+	var esc_close_ok = true
+	var h_return_ok = true
+	for spec in esc_panels:
+		var panel2: Control = spec[0]
+		var wanted2: String = spec[1]
+		reset_lock.call()
+		show_panel(panel2)
+		focus_text.call(panel2, wanted2)
+		if panel2 == chat_panel:
+			_focus_entry(chat_panel, chat_input, true)
+			_input(make_key.call(KEY_H))
+			if help_panel.visible or not chat_panel.visible:
+				h_return_ok = false
+			focus_text.call(chat_panel, wanted2)
+		else:
+			_input(make_key.call(KEY_H))
+			if not help_panel.visible:
+				h_return_ok = false
+			_input(make_key.call(KEY_H))
+			if not panel2.visible or owner_text.call() != wanted2:
+				h_return_ok = false
+				print("FAILDETAIL H return panel=", panel2.name, " owner=", owner_text.call())
+		_input(make_key.call(KEY_ESCAPE))
+		if any_panel_open():
+			esc_close_ok = false
+			print("FAILDETAIL escape close panel=", panel2.name)
+	check.call("escape closes every in-game panel one level", esc_close_ok)
+	check.call("H toggles help returning to prior panel entry", h_return_ok)
+	# Pause from pause-options: Escape returns to pause, not game/menu.
+	reset_lock.call()
+	show_panel(pause_panel)
+	focus_text.call(pause_panel, "Options.")
+	_open_options(pause_panel)
+	check.call("options back label names pause destination", options_back_button.text == "Back to pause menu (Escape).")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape closes options back to pause entry", pause_panel.visible and owner_text.call() == "Options.")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape closes pause resumes game", not any_panel_open())
+	# In game, no menu: Escape opens pause with Save and Exit entries.
+	reset_lock.call()
+	_unhandled_input(make_key.call(KEY_ESCAPE))
+	var pause_labels: Array[String] = []
+	for e in _panel_entries(pause_panel):
+		pause_labels.append(_entry_text(e))
+	check.call("escape in game opens save exit pause focused", pause_panel.visible and owner_text.call() == "Resume (Escape)." and pause_labels.has("Save game.") and pause_labels.has("Save and exit to menu."))
+	_input(make_key.call(KEY_H))
+	check.call("H opens help from pause", help_panel.visible)
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape closes help back to pause", pause_panel.visible)
+	_input(make_key.call(KEY_ESCAPE))
+	# In game, no menu: H opens help only; Escape closes help to game.
+	reset_lock.call()
+	_unhandled_input(make_key.call(KEY_H))
+	check.call("H opens help in game no panel", help_panel.visible)
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape closes help to game no pause", not any_panel_open())
+	# Focus-lost recovery adds no side effect beyond the key's purpose.
+	in_game = false
+	show_menu()
+	focus_text.call(menu_panel, "Join Game.")
+	get_viewport().gui_release_focus()
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape focus recovery main menu no-op", menu_panel.visible and _focus_owner_valid(menu_panel))
+	in_game = true
+	show_panel(inv_panel)
+	get_viewport().gui_release_focus()
+	_input(make_key.call(KEY_H))
+	check.call("H focus recovery opens help only", help_panel.visible)
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape after H recovery returns inventory", inv_panel.visible and _focus_owner_valid(inv_panel))
+	_input(make_key.call(KEY_ESCAPE))
+	# Keybind-labelled buttons state their key; ambiguous labels absent.
+	var all_labels: Array[String] = []
+	for panel3 in all_panels():
+		for e in panel3.find_children("", "Button", true, false):
+			if not _is_dying(e):
+				all_labels.append(_entry_text(e))
+	check.call("keybind buttons label their keys", all_labels.has("Help (H).") and all_labels.has("Cancel Join (Escape).") and all_labels.has("Resume (Escape).") and all_labels.has("Close help (H or Escape).") and all_labels.has("Stop current speech (K)."))
+	check.call("ambiguous exit back close labels absent", not all_labels.has("Exit.") and not all_labels.has("Back.") and not all_labels.has("Close."))
+	# Help list matches actual bindings: every bound key is named with
+	# its one purpose; documented duplicate pairs are Q/Left, E/Right,
+	# N/Tab sonar, Enter/Space activate.
+	var help_all = " ".join(help_texts)
+	var key_tokens = ["W, A, S, D", "Q and E", "Left and Right", "Up and Down", "Space key", "F key", "N key or Tab", "G key", "M key", "J key", "L key", "K key", "I key", "T key", "C key", "P key", "B key", "R key", "X key", "V key", "Enter key", "Escape key", "H key"]
+	var help_keys_ok = true
+	for token in key_tokens:
+		if not help_all.contains(token):
+			help_keys_ok = false
+			print("FAILDETAIL help missing key token ", token)
+	check.call("help list names every bound key", help_keys_ok)
+	print("KEYSCOPE pause_labels=%s" % str(pause_labels))
+	# ---- Collision: rocks and all solids, depenetration, gather stress.
+	# Regression: player got stuck clipping in the rocks. Old code used
+	# a point player with a 0.75 blocked radius and no escape once
+	# inside that radius; every move staying inside was refused.
+	removed_ids.clear()
+	placed.clear()
+	_build_world_data()
+	_refresh_interactable_visuals()
+	_refresh_placed_visuals()
+	in_game = true
+	hide_panels()
+	var stones: Array = []
+	var trees: Array = []
+	var bushes: Array = []
+	for it in interactables:
+		if it["kind"] == "stone":
+			stones.append(it)
+		elif it["kind"] == "tree":
+			trees.append(it)
+		elif it["kind"] == "berries":
+			bushes.append(it)
+	check.call("collision world has stones trees bushes", stones.size() == 8 and trees.size() > 10 and bushes.size() > 0)
+	var approach_ok = 0
+	var approach_total = 0
+	for it in stones:
+		var c: Vector3 = it["pos"]
+		for ai in 8:
+			for chunk in [0.07, 0.21, 0.7]:
+				var dir = Vector2(cos(TAU * ai / 8.0), sin(TAU * ai / 8.0))
+				player_pos = Vector3(c.x + dir.x * 2.4, 0.0, c.z + dir.y * 2.4)
+				player_pos.y = ground_top(player_pos.x, player_pos.z)
+				_depenetrate()
+				var travelled = 0.0
+				while travelled < 3.2:
+					_try_move(Vector3(-dir.x, 0, -dir.y) * chunk)
+					player_pos.y = ground_top(player_pos.x, player_pos.z)
+					_depenetrate()  # as _process does every frame
+					travelled += chunk
+				approach_total += 1
+				var free_now = _overlapping_solid(player_pos).is_empty()
+				var before_escape = player_pos
+				# Escape route must exist in some direction (turning is
+				# always available); reverse alone may face a step down
+				# taken on the way in.
+				var escaped = false
+				for ei in 8:
+					player_pos = before_escape
+					var edir = Vector2(cos(TAU * ei / 8.0), sin(TAU * ei / 8.0))
+					_try_move(Vector3(edir.x, 0, edir.y) * 1.6)
+					player_pos.y = ground_top(player_pos.x, player_pos.z)
+					_depenetrate()
+					if _overlapping_solid(player_pos).is_empty() and player_pos.distance_to(before_escape) > 0.5:
+						escaped = true
+						break
+				if free_now and escaped:
+					approach_ok += 1
+				else:
+					print("APPROACHFAIL id=%s angle=%d chunk=%.2f free=%s overlap=%s pos=%s" % [it["id"], ai, chunk, str(free_now), str(_overlapping_solid(before_escape).get("label", "")), str(before_escape)])
+	check.call("rock approaches all angles speeds no clip escape", approach_ok == approach_total and approach_total == stones.size() * 24)
+	print("COLLISION rock_approaches=%d/%d" % [approach_ok, approach_total])
+	# Diagonal jump/land onto and beside every rock.
+	var jump_ok = 0
+	for it in stones:
+		var c2: Vector3 = it["pos"]
+		var dir2 = Vector2(0.7071, 0.7071)
+		player_pos = Vector3(c2.x + dir2.x * 2.0, 0.0, c2.z + dir2.y * 2.0)
+		player_pos.y = ground_top(player_pos.x, player_pos.z)
+		_depenetrate()
+		vel_y = 4.6
+		for step_i in 90:
+			_try_move(Vector3(-dir2.x, 0, -dir2.y) * 0.07)
+			vel_y = maxf(vel_y - 14.0 * 0.016, -18.0)
+			player_pos.y += vel_y * 0.016
+			var support = ground_top(player_pos.x, player_pos.z)
+			if player_pos.y <= support:
+				player_pos.y = support
+				vel_y = 0.0
+		if _overlapping_solid(player_pos).is_empty():
+			_try_move(Vector3(dir2.x, 0, dir2.y) * 1.6)
+			player_pos.y = ground_top(player_pos.x, player_pos.z)
+			if _overlapping_solid(player_pos).is_empty():
+				jump_ok += 1
+	check.call("jump land on near rocks no trap", jump_ok == stones.size())
+	# Non-steppable solids: trunk, bush, campfire cannot be entered;
+	# diagonal pressure slides instead of wedging.
+	var solid_ok = 0
+	var solid_targets: Array = []
+	if trees.size() > 0:
+		solid_targets.append(trees[0]["pos"])
+	if bushes.size() > 0:
+		solid_targets.append(bushes[0]["pos"])
+	solid_targets.append(CAMP + Vector3(0, 0.6, 0))
+	for target in solid_targets:
+		player_pos = Vector3(target.x + 2.2, 0.0, target.z + 0.6)
+		player_pos.y = ground_top(player_pos.x, player_pos.z)
+		_depenetrate()
+		for i in 40:
+			_try_move(Vector3(-0.07, 0, -0.02))
+			player_pos.y = ground_top(player_pos.x, player_pos.z)
+		var dist_c = Vector2(player_pos.x - target.x, player_pos.z - target.z).length()
+		if _overlapping_solid(player_pos).is_empty() and dist_c > 0.55:
+			var slide_before = player_pos
+			_try_move(Vector3(0, 0, 0.8))
+			if player_pos.distance_to(slide_before) > 0.2:
+				solid_ok += 1
+	check.call("tree bush campfire solid with slide escape", solid_ok == solid_targets.size())
+	# Forced overlap recovery for each solid type, spoken once.
+	var depen_before = depenetration_count
+	last_depenetrate_announce_msec = -100000
+	last_announce_text = ""
+	var rock0: Vector3 = stones[0]["pos"]
+	player_pos = Vector3(rock0.x, ground_top(rock0.x, rock0.z) - 0.9, rock0.z)
+	check.call("forced overlap inside rock detected", not _overlapping_solid(player_pos).is_empty())
+	check.call("depenetrate from rock spoken", _depenetrate() and _overlapping_solid(player_pos).is_empty() and last_spoken.begins_with("Moved clear of the stone outcrop"))
+	player_pos = Vector3(CAMP.x, 0.5, CAMP.z)
+	check.call("depenetrate from campfire", _depenetrate() and _overlapping_solid(player_pos).is_empty())
+	placed["0,1,0"] = "plank_block"
+	_refresh_placed_visuals()
+	player_pos = Vector3(0, 0.5, 0)
+	check.call("depenetrate from placed block", _depenetrate() and _overlapping_solid(player_pos).is_empty() and player_pos.distance_to(Vector3(0, 0.5, 0)) < 4.0)
+	placed.clear()
+	_refresh_placed_visuals()
+	check.call("depenetration count advanced", depenetration_count >= depen_before + 3)
+	# Block placed onto the player by state sync recovers at once.
+	player_pos = Vector3(0, 0.5, 0)
+	var sync_state = state_dict()
+	sync_state["placed"] = {"0,1,0": "stone_block"}
+	apply_state(sync_state)
+	check.call("sync placed block onto player depenetrates", _overlapping_solid(player_pos).is_empty())
+	placed.clear()
+	_refresh_placed_visuals()
+	# Placing a block inside a rock is refused, inventory kept.
+	inv = Core.Inventory.new()
+	inv.add("plank_block")
+	var rock_key = "%d,%d,%d" % [int(round(rock0.x)), int(round(rock0.y)), int(round(rock0.z))]
+	apply_action("place_block", {"key": rock_key, "kind": "plank_block"}, my_id)
+	check.call("place block inside rock refused kept", inv.count("plank_block") == 1 and last_spoken.contains("occupied"))
+	# Save inside a rock, load, enter: recovered near the rock.
+	player_pos = Vector3(rock0.x, ground_top(rock0.x, rock0.z) - 0.9, rock0.z)
+	_save_game()
+	player_pos = Vector3(-5.0, 0.5, 4.0)
+	_load_save()
+	_enter_game()
+	check.call("save load inside rock recovers", _overlapping_solid(player_pos).is_empty() and Vector2(player_pos.x - rock0.x, player_pos.z - rock0.z).length() < 4.0)
+	# Gather stress: every node repeatedly and rapidly, last node,
+	# stuck-overlap then gather firewood, crash log evidence.
+	removed_ids.clear()
+	placed.clear()
+	_build_world_data()
+	_refresh_interactable_visuals()
+	inv = Core.Inventory.new()
+	var gather_ids: Array = []
+	for it in interactables:
+		gather_ids.append(it["id"])
+	for gid in gather_ids:
+		for rep_i in 5:
+			apply_action("gather", {"id": gid}, my_id)
+	check.call("gather every node repeatedly bounded", inv.count("firewood") <= trees.size() * 6 and announcement_log.size() <= LOG_MAX and crash_log_lines.size() <= 40)
+	var tree_id = str(trees[0]["id"])
+	var wood_before = inv.count("firewood")
+	apply_action("gather", {"id": tree_id}, my_id)
+	check.call("gather used-up tree refused no dup", inv.count("firewood") == wood_before and last_spoken.contains("already been gathered"))
+	removed_ids.clear()
+	_build_world_data()
+	_refresh_interactable_visuals()
+	for it in interactables:
+		if it["id"] == tree_id:
+			it["amount"] = 1
+	inv = Core.Inventory.new()
+	apply_action("gather", {"id": tree_id}, my_id)
+	check.call("gather last tree node removes it", removed_ids.has(tree_id) and inv.count("firewood") == 2)
+	var removed_node_null = true
+	for it in interactables:
+		if it["id"] == tree_id and it["node"] != null:
+			removed_node_null = false
+	check.call("gathered node visual cleared", removed_node_null)
+	# Overlap in a rock, recover, then gather firewood by F interact.
+	player_pos = Vector3(rock0.x, ground_top(rock0.x, rock0.z) - 0.9, rock0.z)
+	_depenetrate()
+	removed_ids.clear()
+	_build_world_data()
+	_refresh_interactable_visuals()
+	var tree_pos: Vector3 = trees[0]["pos"]
+	for it in interactables:
+		if it["id"] != tree_id:
+			removed_ids[it["id"]] = true
+	_refresh_interactable_visuals()
+	player_pos = Vector3(tree_pos.x + 1.2, ground_top(tree_pos.x + 1.2, tree_pos.z), tree_pos.z)
+	_depenetrate()
+	inv = Core.Inventory.new()
+	for rep_i in 30:
+		interact()
+	check.call("rapid F gather firewood bounded no crash", inv.count("firewood") == 6 and faced_id == "")
+	removed_ids.clear()
+	_build_world_data()
+	_refresh_interactable_visuals()
+	var crash_text = ""
+	if FileAccess.file_exists(CRASH_LOG_PATH):
+		var cf = FileAccess.open(CRASH_LOG_PATH, FileAccess.READ)
+		if cf:
+			crash_text = cf.get_as_text()
+	check.call("crash log flushed gather no pin chat", crash_text.contains("action gather") and crash_text.contains("clean_exit=false") and not crash_text.contains("LAN PIN"))
+	# Soak: movement, gather, menu cycles; no overlap, capped logs.
+	var rng_soak = RandomNumberGenerator.new()
+	rng_soak.seed = 99
+	player_pos = Vector3(-5.0, ground_top(-5.0, 4.0), 4.0)
+	for i in 2000:
+		var a = rng_soak.randf_range(0.0, TAU)
+		_try_move(Vector3(cos(a), 0, sin(a)) * rng_soak.randf_range(0.05, 0.8))
+		player_pos.y = ground_top(player_pos.x, player_pos.z)
+		_depenetrate()
+		if i % 200 == 0:
+			apply_action("gather", {"id": gather_ids[i % gather_ids.size()]}, my_id)
+			show_panel(inv_panel)
+			hide_panels()
+	check.call("soak movement gather menu no overlap capped", _overlapping_solid(player_pos).is_empty() and announcement_log.size() <= LOG_MAX and crash_log_lines.size() <= 40)
+	print("COLLISION depenetrations=%d soak_pos=%s orphans=%d" % [depenetration_count, str(player_pos), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
+
+	# ---- Custom keybinds + profiles (separate nodes/scripts).
+	# Snapshot device settings/profiles first; restore byte-for-byte
+	# after, so self-test never destroys player settings or profiles.
+	var kb_settings_snapshot = ""
+	var kb_settings_existed = FileAccess.file_exists(SETTINGS_PATH)
+	if kb_settings_existed:
+		var sf = FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+		if sf:
+			kb_settings_snapshot = sf.get_as_text()
+	var kb_profiles_snapshot = ""
+	var kb_profiles_existed = FileAccess.file_exists(keybind_settings.PROFILES_PATH)
+	if kb_profiles_existed:
+		var pf = FileAccess.open(keybind_settings.PROFILES_PATH, FileAccess.READ)
+		if pf:
+			kb_profiles_snapshot = pf.get_as_text()
+	keybind_settings.reset_to_defaults()
+	_refresh_keybind_labels()
+	check.call("keybind settings separate node script", host.has_node("KeybindSettings") and host.get_node("KeybindSettings").get_script().resource_path == "res://scripts/settings/keybind_settings.gd")
+	check.call("keybind panel separate scene node script", keybind_panel.name == "KeybindSettingsPanel" and keybind_panel.get_script().resource_path == "res://scripts/menus/keybind_settings_panel.gd" and keybind_panel.scene_file_path == "res://scenes/menus/keybind_settings_panel.tscn")
+	check.call("refactor system nodes separate scripts", host.get_node("MenuSystem").get_script().resource_path == "res://scripts/menus/menu_system.gd" and host.get_node("WorldSystem").get_script().resource_path == "res://scripts/world/world_system.gd" and host.get_node("SpeechSystem").get_script().resource_path == "res://scripts/systems/speech_system.gd" and host.get_node("NetworkSystem").get_script().resource_path == "res://scripts/systems/network_system.gd" and host.get_node("InputSystem").get_script().resource_path == "res://scripts/systems/input_system.gd" and host.get_node("TestRunner").get_script().resource_path == "res://scripts/tests/test_runner.gd")
+	var menu_scenes_ok = true
+	for panel in [menu_panel, join_panel, options_panel, pause_panel, fire_panel, inv_panel, chat_panel, help_panel, gps_panel, log_panel]:
+		if not panel.scene_file_path.begins_with("res://scenes/menus/") or not panel.get_script().resource_path.begins_with("res://scripts/menus/"):
+			menu_scenes_ok = false
+	check.call("every menu separate scene node script", menu_scenes_ok)
+	check.call("world asset nodes separate scripts", host.get_node("WorldSystem/Lake").get_script().resource_path == "res://scripts/world/assets/lake_asset.gd" and host.get_node("WorldSystem/Campfire").get_script().resource_path == "res://scripts/world/assets/campfire_asset.gd" and host.get_node("WorldSystem/Partner").get_script().resource_path == "res://scripts/world/assets/partner_asset.gd" and host.get_node("WorldSystem/PlayerCamera").get_script().resource_path == "res://scripts/world/assets/player_camera_asset.gd" and interactables[0]["node"].get_script().resource_path.begins_with("res://scripts/world/assets/"))
+	check.call("keybind defaults", _bound_key("move_forward") == KEY_W and _bound_key("help") == KEY_H and _bound_key("stop_speech") == KEY_K and _bound_key("chat") == KEY_ENTER and _bound_key("jump") == KEY_SPACE)
+	var kb_option_labels: Array[String] = []
+	for b in options_panel.find_children("", "Button", true, false):
+		if not _is_dying(b):
+			kb_option_labels.append(b.text)
+	check.call("options has keybind settings", kb_option_labels.has("Keybind settings."))
+	show_panel(options_panel)
+	focus_text.call(options_panel, "Keybind settings.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("keybind panel opens focused first action", keybind_panel.visible and owner_text.call() == "Move forward: W.")
+	var kb_labels: Array[String] = []
+	for b in keybind_panel.find_children("", "Button", true, false):
+		if not _is_dying(b):
+			kb_labels.append(b.text)
+	check.call("keybind panel lists actions save reset back", kb_labels.has("Interact and gather: F.") and kb_labels.has("Save keybind settings.") and kb_labels.has("Reset keybinds to defaults.") and kb_labels.has("Back to options (Escape)."))
+	# Capture + assign unused key; focus stays on same entry.
+	focus_text.call(keybind_panel, "Interact and gather: F.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("keybind capture prompt spoken", keybind_panel.capture_action == "interact" and last_spoken == "Press a key for Interact and gather. Escape cancels.")
+	_input(make_key.call(KEY_U))
+	check.call("keybind capture assigns and refocuses entry", _bound_key("interact") == KEY_U and keybind_panel.capture_action == "" and owner_text.call() == "Interact and gather: U." and last_spoken.contains("Interact and gather is now U"))
+	# Actual dispatch uses new key, old key no longer interacts.
+	in_game = true
+	hide_panels()
+	player_pos = Vector3(-16.0, ground_top(-16.0, 16.0), 16.0)
+	last_spoken = ""
+	_unhandled_input(make_key.call(KEY_F))
+	check.call("old interact key no longer dispatches", last_spoken == "")
+	_unhandled_input(make_key.call(KEY_U))
+	check.call("new interact key dispatches", last_spoken.begins_with("Nothing within reach."))
+	# Held-key polling mapping: bound key is the polled key.
+	check.call("movement polling mapping uses binding", _action_for_key(_bound_key("move_forward")) == "move_forward" and _bound_key("move_forward") == KEY_W)
+	# Conflict swaps, no action unbound.
+	show_panel(keybind_panel)
+	keybind_panel.refresh("Interact and gather: U.")
+	focus_text.call(keybind_panel, "Interact and gather: U.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	_input(make_key.call(KEY_G))
+	check.call("keybind conflict swaps bindings", _bound_key("interact") == KEY_G and _bound_key("gps") == KEY_U and last_spoken.contains("Bindings swapped"))
+	# Reserved keys refused with reason; Escape cancels capture only.
+	focus_text.call(keybind_panel, "Interact and gather: G.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	_input(make_key.call(KEY_TAB))
+	check.call("reserved tab refused binding kept panel open", _bound_key("interact") == KEY_G and keybind_panel.visible and last_spoken.contains("Tab is reserved"))
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Interact and gather: G.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape cancels capture not panel", keybind_panel.visible and keybind_panel.capture_action == "" and _bound_key("interact") == KEY_G and last_spoken.contains("cancelled"))
+	# Help/labels reflect custom help key, then restore via profile flow.
+	var help_assign: Dictionary = keybind_settings.assign("help", KEY_Y)
+	_refresh_keybind_labels()
+	check.call("custom help key in labels and help", bool(help_assign["ok"]) and help_menu_button.text == "Help (Y)." and "Help: Y key" in " ".join(help_box.find_children("", "Button", true, false).map(func(b: Variant) -> String: return b.text)))
+	show_panel(keybind_panel)
+	keybind_panel.refresh()
+	# Profiles: empty name refused, save, change, load, overwrite, delete.
+	keybind_panel.profile_input.text = "   "
+	var empty_save: Dictionary = keybind_settings.save_profile(keybind_panel.profile_input.text)
+	check.call("empty profile name refused", not bool(empty_save["ok"]))
+	keybind_panel.profile_input.text = "Selftest Profile"
+	keybind_panel.refresh("Save keybind settings.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Save keybind settings.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("profile saved listed", keybind_settings.profile_names().has("Selftest Profile") and last_spoken.contains("saved"))
+	keybind_settings.assign("interact", KEY_U)
+	_refresh_keybind_labels()
+	keybind_panel.refresh("Load profile: Selftest Profile.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Load profile: Selftest Profile.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("profile load applies bindings", _bound_key("interact") == KEY_G and _bound_key("help") == KEY_Y and last_spoken.contains("loaded"))
+	keybind_settings.assign("interact", KEY_U)
+	var overwrite: Dictionary = keybind_settings.save_profile("Selftest Profile")
+	keybind_settings.assign("interact", KEY_G)
+	var reload_profile: Dictionary = keybind_settings.load_profile("Selftest Profile")
+	check.call("profile overwrite reloads new bindings", bool(overwrite["ok"]) and bool(reload_profile["ok"]) and _bound_key("interact") == KEY_U)
+	# Persistence reload from settings cfg.
+	keybind_settings.bindings = keybind_settings.default_bindings()
+	keybind_settings.load_bindings()
+	check.call("keybind persistence reload", _bound_key("interact") == KEY_U and _bound_key("help") == KEY_Y)
+	# Invalid saved data sanitizes safely.
+	var sanitized: Dictionary = keybind_settings.sanitize({"help": KEY_ESCAPE, "interact": KEY_W, "move_forward": KEY_W, "gps": 999999})
+	check.call("invalid duplicate reserved bindings sanitize", int(sanitized["help"]) == KEY_H and int(sanitized["move_forward"]) == KEY_W and int(sanitized["interact"]) != KEY_W and int(sanitized["gps"]) == KEY_G)
+	# Reset defaults keeps profiles; delete removes only that profile.
+	keybind_panel.refresh("Reset keybinds to defaults.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Reset keybinds to defaults.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("reset defaults keeps profiles", _bound_key("help") == KEY_H and _bound_key("interact") == KEY_F and keybind_settings.profile_names().has("Selftest Profile"))
+	keybind_panel.refresh("Delete profile: Selftest Profile.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Delete profile: Selftest Profile.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("profile deleted", not keybind_settings.profile_names().has("Selftest Profile") and last_spoken.contains("deleted"))
+	# Focus recovery + rapid Enter in keybind panel; Escape to Options.
+	get_viewport().gui_release_focus()
+	_input(make_key.call(KEY_DOWN))
+	check.call("keybind panel null focus recovers by key", keybind_panel.visible and _focus_owner_valid(keybind_panel))
+	reset_lock.call()
+	check.call("rapid enter keybind panel focus kept", burst.call() and _visible_panel() != null and _focus_owner_valid(_visible_panel()))
+	_open_keybinds()
+	keybind_panel.refresh("Move forward: W.")
+	focus_text.call(keybind_panel, "Move forward: W.")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape keybind panel returns options entry", options_panel.visible and owner_text.call() == "Keybind settings.")
+	# Restore device settings/profiles byte-for-byte.
+	if kb_settings_existed:
+		var rf = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+		if rf:
+			rf.store_string(kb_settings_snapshot)
+			rf.flush()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
+	if kb_profiles_existed:
+		var rpf = FileAccess.open(keybind_settings.PROFILES_PATH, FileAccess.WRITE)
+		if rpf:
+			rpf.store_string(kb_profiles_snapshot)
+			rpf.flush()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(keybind_settings.PROFILES_PATH))
+	keybind_settings.load_bindings()
+	_load_settings()
+	_refresh_keybind_labels()
+	in_game = false
+	show_menu()
+	print("KEYBINDS actions=%d profiles_restored=%s help=%s interact=%s" % [keybind_settings.ACTIONS.size(), str(FileAccess.file_exists(keybind_settings.PROFILES_PATH) == kb_profiles_existed), _key_name(_bound_key("help")), _key_name(_bound_key("interact"))])
+
+	print("FOCUSGUARD recoveries=%d owner=%s panel_visible=%s" % [focus_guard_recoveries, owner_text.call(), str(_visible_panel() != null)])
+	if speech_enabled != prior_speech_enabled:
+		set_speech_enabled(prior_speech_enabled)
+	in_game = false
+	show_menu()
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+
+	print("SELFTEST RESULT: %d passed, %d failed" % [counts[0], counts[1]])
+	_quit_clean(0 if counts[1] == 0 else 1)
+
+
+func _leak_sample(tag: String) -> void:
+	var rss_kb = -1
+	if FileAccess.file_exists("/proc/self/status"):
+		var f = FileAccess.open("/proc/self/status", FileAccess.READ)
+		if f:
+			for line in f.get_as_text().split("\n"):
+				if line.begins_with("VmRSS:"):
+					rss_kb = int(line.split(" ", false)[1])
+	print("LEAKTEST %s rss_kb=%d objects=%d resources=%d nodes=%d orphans=%d static_mem=%d video_mem=%d log=%d chat_chars=%d boiling_active=%s boiling_starts=%d boiling_stops=%d audio_children=%d" % [
+		tag, rss_kb,
+		int(Performance.get_monitor(Performance.OBJECT_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
+		int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)),
+		int(Performance.get_monitor(Performance.MEMORY_STATIC)),
+		int(Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED)),
+		announcement_log.size(),
+		chat_log.get_parsed_text().length() if chat_log else 0,
+		str(audio.boiling_active), audio.boiling_start_count,
+		audio.boiling_stop_count, audio.get_child_count()])
+
+
+func _run_leaktest() -> void:
+	# Standing pre-delivery check: repeated routes must not grow RAM,
+	# object, resource, node, or orphan counts without bound.
+	start_host(true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_leak_sample("baseline")
+	for cycle in 3:
+		for i in 100:
+			_refresh_inv_panel()
+			show_panel(inv_panel)
+			_refresh_fire_panel()
+			show_panel(fire_panel)
+			_refresh_log_panel()
+			show_panel(log_panel)
+			show_panel(help_panel)
+			show_panel(gps_panel)
+			hide_panels()
+			show_panel(join_panel)
+			cancel_join()
+			speak("Leak test announcement %d." % i)
+			scan_surroundings()
+			status_readout()
+			audio.play("ui_move")
+			yaw += 0.05
+			_process(0.016)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_leak_sample("panels_menu_speech_%d" % cycle)
+	for cycle in 3:
+		for i in 50:
+			_after_state_change()
+			apply_state(state_dict())
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_leak_sample("state_rebuild_%d" % cycle)
+	in_game = true  # join-cancel cycles above returned to menu
+	hide_panels()
+	for cycle in 3:
+		for i in 20:
+			inv = Core.Inventory.new()
+			inv.add("dry_grass")
+			inv.add("firewood", 2)
+			inv.add("firestarter")
+			inv.add("pot")
+			inv.add("puffball", 2)
+			inv.add("water")
+			fire = Core.Campfire.new()
+			fire.build(inv)
+			fire.light(inv, "firestarter")
+			fire.place_pot(inv)
+			fire.add_puffball(inv)
+			fire.add_puffball(inv)
+			fire.add_water(inv)
+			fire.start_cooking()
+			for j in 10:
+				_sync_cooking_sound()
+				apply_state(state_dict())
+			fire.cook_left = Core.COOK_SECONDS * 0.25
+			_sync_cooking_sound()
+			fire.tick(Core.COOK_SECONDS + 1.0, inv)
+			_sync_cooking_sound()
+			_after_state_change()
+			chat_rpc("Leak test chat %d" % i, 1)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		_leak_sample("cooking_chat_%d" % cycle)
+	# Gather/movement soak: every node repeatedly, rapid interact,
+	# random movement with collision/depenetration, menu cycles.
+	in_game = true
+	hide_panels()
+	removed_ids.clear()
+	_build_world_data()
+	_refresh_interactable_visuals()
+	var soak_ids: Array = []
+	for it in interactables:
+		soak_ids.append(it["id"])
+	for cycle in 3:
+		for gid in soak_ids:
+			apply_action("gather", {"id": gid}, my_id)
+		removed_ids.clear()
+		_build_world_data()
+		_refresh_interactable_visuals()
+		var rng_leak = RandomNumberGenerator.new()
+		rng_leak.seed = 7 + cycle
+		player_pos = Vector3(-5.0, ground_top(-5.0, 4.0), 4.0)
+		for i in 500:
+			var a = rng_leak.randf_range(0.0, TAU)
+			_try_move(Vector3(cos(a), 0, sin(a)) * rng_leak.randf_range(0.05, 0.8))
+			player_pos.y = ground_top(player_pos.x, player_pos.z)
+			_depenetrate()
+		show_panel(inv_panel)
+		hide_panels()
+		await get_tree().process_frame
+		_leak_sample("gather_movement_soak_%d" % cycle)
+	host_pin = "123456"
+	for i in 50:
+		start_discovery_broadcast()
+		stop_discovery()
+		start_pin_search("123456")
+		cancel_join()
+	await get_tree().process_frame
+	_leak_sample("discovery_cycles")
+	# Keybind panel rebuild cycles (separate menu node): repeated
+	# refresh must free dying entries and keep counts flat.
+	show_panel(keybind_panel)
+	for i in 60:
+		keybind_panel.refresh()
+	hide_panels()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_leak_sample("keybind_panel_cycles")
+	for i in 60:
+		chat_rpc("Leak test chat only %d" % i, 1)
+	await get_tree().process_frame
+	_leak_sample("chat_only")
+	for i in 60:
+		speak("Leak test speech only %d." % i)
+	await get_tree().process_frame
+	_leak_sample("speech_only")
+	for i in 60:
+		audio.play("ui_move")
+	await get_tree().process_frame
+	_leak_sample("audio_only")
+	await get_tree().create_timer(2.0).timeout
+	_leak_sample("audio_only_after_2s")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
+	_leak_sample("final")
+	print("LEAKTEST DONE")
+	_quit_clean(0)
+
+
+func _take_shots() -> void:
+	var views = [
+		["menu", Vector3(-13, 6.5, 13), Vector3(2, 0.5, -2), true],
+		["clearing", Vector3(-8, 2.4, 6), Vector3(4, 0.8, -4), false],
+		["lake", Vector3(2.5, 2.2, 4.5), Vector3(11, 0.2, 11), false],
+		["forest", Vector3(-3, 2.4, -2), Vector3(-12, 1.6, -8), false],
+		["camp", Vector3(-1.5, 2.3, 5.5), CAMP + Vector3(0, 0.8, 0), false],
+	]
+	# Light the campfire with pot for the camp shot.
+	inv.add("dry_grass")
+	inv.add("firewood", 2)
+	inv.add("firestarter")
+	inv.add("pot")
+	fire.build(inv)
+	fire.light(inv, "firestarter")
+	fire.place_pot(inv)
+	removed_ids["camp_pot"] = true
+	_refresh_interactable_visuals()
+	_build_campfire_visual()
+	for view in views:
+		if view[3]:
+			show_panel(menu_panel)
+		else:
+			hide_panels()
+		camera.position = view[1]
+		camera.look_at(view[2], Vector3.UP)
+		await get_tree().process_frame
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		var img = get_viewport().get_texture().get_image()
+		var path = "res://screenshots/%s.png" % view[0]
+		var err = img.save_png(path)
+		print("SHOT %s err=%d size=%s" % [view[0], err, str(img.get_size())])
+	print("SHOTS DONE")
+	_quit_clean(0)
+
+
