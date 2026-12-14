@@ -95,7 +95,7 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
   Version link: bottom right of the main menu shows
-  "Version 0.8.0 · Build 8." Down arrow from Exit game reaches it,
+  "Version 0.8.1 · Build 9." Down arrow from Exit game reaches it,
   Up arrow returns to Exit game, Tab and Shift+Tab include it in
   logical order, visible focus and selected-item speech apply, and
   Enter, Space, or mouse opens "What's new in this update."
@@ -336,9 +336,9 @@ between launches.
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
 for new releases. Past calendar-version releases remain unchanged;
 `v2026.12.14.7` is the `0.7.0` initial-development baseline for
-precedence. Current prepared feature release: `v0.8.0`, Build 8.
-Next bug-fix release after `v0.8.0`: `v0.8.1`. Next feature
-release after `v0.8.0`: `v0.9.0`. See `docs/github-naming.md`.
+precedence. Current prepared bug-fix release: `v0.8.1`, Build 9.
+Next bug-fix release after `v0.8.1`: `v0.8.2`. Next feature
+release after `v0.8.1`: `v0.9.0`. See `docs/github-naming.md`.
 Version, build, and What's new entries have one source:
 `scripts/systems/version_info.gd` (`VersionInfo` node).
 
@@ -502,3 +502,48 @@ the final test may show the prompt because source is not
 installed beside the user's exe.
 
 Updater integrity: after prompt answer, "Checking files" verifies exe/updater hashes and Godot source against docs/source-file-hashes.json; "Repairing files" repairs missing/corrupt/truncated/zero-byte files from verified downloads, dated backups preserve edits, corrupt game is not launched.
+
+
+## v0.8.1 (2026-12-14, Build 9, updater download stall repair)
+
+- Prepared locally only; not published by this work.
+- Evidence for repair: the old v2026.12.14.7 Win98 updater staged
+  the v0.8.0 updater files, found v0.8.0, then sat at Downloading
+  0% with a 0-byte temporary exe for about 90 seconds. No Godot
+  prompt appeared in that run because the old `.ps1` was running;
+  the new prompt-first `.ps1` was only staged as `.new`.
+- Download repair: 30-second no-byte stall timeout for response
+  headers and body reads; stalled attempts are aborted through a
+  cancellation token/request abort and retried up to 3 attempts
+  with clear retry status and 2s/5s delays. Attempts 1-2 use
+  HttpClient with redirect-following handler, TLS 1.2,
+  `LakeSong-Updater` User-Agent, identity encoding, and no-cache;
+  attempt 3 falls back to HttpWebRequest. No PowerShell web
+  cmdlet is used, so no blue progress bar appears.
+- The temporary file is opened share-read and flushed after every
+  chunk (final flush-to-disk), so its size visibly grows instead
+  of remaining 0 bytes. Progress detail updates every 250 ms with
+  bytes, MB, one-decimal percent even below 1%, elapsed seconds,
+  and attempt number; accessible milestone announcements remain
+  sparse. Cancel is checked every 25 ms while waiting and deletes
+  the partial file. Downloaded size is validated before use.
+- Prompt-first Godot-files behavior, `LakeSong-Godot/`, checkbox
+  persistence, source update/backup, and missing/corrupt file
+  checking/repair are preserved. Godot version remains
+  **Godot 4.7.2 standard** (GDScript; no .NET/Mono required).
+- What's new now briefly lists only the v0.8.1 updater stall,
+  retry, byte-progress, cancel, prompt, and repair points.
+- Test evidence: static updater checks 25 passed, 0 failed;
+  Godot import and script checks exit 0; self-test 292 passed,
+  0 failed; leak test exit 0, orphans 0 at all 20 samples;
+  localhost multiplayer host/client PASS with shared PIN;
+  Windows export exit 0, PE32+ x86-64 GUI, exact updater payload
+  bytes verified inside LakeSong.exe. LakeSong.exe:
+  109672232 bytes, SHA-256 70cbd74e81c5e63b1767cf850b53f62cd022cdad18b5588b5cc40254e4663bcb. Full evidence:
+  TEST_REPORT.md.
+- Unverified: actual Windows download against GitHub with the new
+  updater, stall/retry behavior on the user's network, prompt,
+  audio/speech, AccessKit/NVDA/JAWS/Narrator, partner playtest,
+  in-person LAN, and Windows RAM/exit. The already-running old
+  updater cannot gain this repair until the staged/new updater is
+  the one executing.
