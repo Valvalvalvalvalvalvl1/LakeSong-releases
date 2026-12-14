@@ -36,6 +36,42 @@ baseline (mapping only; its published tag remains unchanged).
 - Each release asset stays far under GitHub's 2 GiB per-asset limit;
   asset count stays far under the 1000-asset limit.
 
+### SemVer FAQ application
+
+Reviewed https://semver.org/ specification, FAQ, BNF grammar,
+precedence rules, and regex guidance on 2026-12-14. Older SemVer
+specification pages are historical and superseded by 2.0.0.
+
+- Declared public API/contract for LakeSong: save/settings/keybind
+  profile formats, LAN/network protocol and PIN joining behavior,
+  updater manifest fields and stable asset names, documented
+  keyboard/accessibility behavior, and documented game rules.
+  Incompatible changes to that contract require the SemVer major
+  rule after `1.0.0`; during `0.y.z`, anything may change, but
+  breaking changes must still be stated in the optional description.
+- `v` is a tag prefix, not part of the semantic version: tag
+  `v0.7.1` carries semantic version `0.7.1`. Manifest `version`
+  matches the tag for updater clarity.
+- No leading zeroes. Pre-release identifiers use ASCII
+  alphanumerics/hyphens, are never empty, and numeric identifiers
+  have no leading zeroes. Build metadata is ignored for precedence
+  and must not be used to distinguish otherwise equal releases.
+- Validate new version strings with the SemVer regex from
+  https://semver.org/ before tagging. Keep version strings short.
+- Deprecation: document the deprecation and ship it in a minor
+  release before removal in a later major release (after `1.0.0`);
+  during `0.y.z`, deprecate in a minor release when practical.
+- Dependency-only updates without public-contract change are
+  compatible: patch when fixing a bug, minor when introducing new
+  functionality.
+- Accidental incompatible change in a minor/patch release: do not
+  modify the released version. Document and announce the problem,
+  then release a new version restoring compatibility or, when user
+  impact makes reversal worse, a major version conveying the break.
+- Rapid iteration stays in `0.y.z` or on a development branch for
+  the next major version. Release `1.0.0` when the public contract
+  is stable and users depend on it.
+
 ## Stable release asset names (updater contract)
 
 These names must not change without updating the updater, manifest,
