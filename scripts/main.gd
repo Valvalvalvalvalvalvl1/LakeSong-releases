@@ -6,6 +6,8 @@ extends Node3D
 
 const Core := preload("res://scripts/core.gd")
 const AudioScript := preload("res://scripts/audio.gd")
+const KeybindSettingsScript := preload("res://scripts/settings/keybind_settings.gd")
+const KeybindSettingsPanelScene := preload("res://scenes/menus/keybind_settings_panel.tscn")
 
 const SIZE := 36
 const HALF := SIZE / 2
@@ -36,6 +38,7 @@ var fov := 70.0
 var camera_motion := false
 var speech_voice_id := ""
 var speech_enabled := true  # persistent Options toggle: Speech: On/Off
+var keybind_settings: Node  # KeybindSettings node (scripts/settings/keybind_settings.gd)
 
 # Game state
 var in_game := false
@@ -85,6 +88,11 @@ var announce_label: Label
 var menu_panel: Control
 var join_panel: Control
 var options_panel: Control
+var keybind_panel: Control  # KeybindSettingsPanel scene instance
+var keybind_box: VBoxContainer
+var keybind_options_index := -1
+var help_menu_button: Button
+var stop_speech_button: Button
 var pause_panel: Control
 var fire_panel: Control
 var inv_panel: Control
@@ -218,6 +226,9 @@ func _ready() -> void:
 	_crash_log_session_start()
 	audio = AudioScript.new()
 	add_child(audio)
+	keybind_settings = KeybindSettingsScript.new()
+	keybind_settings.name = "KeybindSettings"
+	add_child(keybind_settings)  # _ready loads bindings/profiles paths
 	_load_settings()
 	_build_world_data()
 	_build_rendering()
@@ -225,6 +236,9 @@ func _ready() -> void:
 	_fit_all_panels()
 	_apply_settings()
 	var args := OS.get_cmdline_user_args()
+	if "--keybind-shot" in args:
+		_keybind_shot()
+		return
 	if "--selftest" in args:
 		_run_selftest()
 		return
@@ -272,6 +286,7 @@ func _load_settings() -> void:
 
 func _save_settings() -> void:
 	var cfg := ConfigFile.new()
+	cfg.load(SETTINGS_PATH)  # preserve keybinds section owned by KeybindSettings node
 	cfg.set_value("s", "speech_rate", speech_rate)
 	cfg.set_value("s", "speech_volume", speech_volume)
 	cfg.set_value("s", "sound_volume", sound_volume)
@@ -294,6 +309,73 @@ func _apply_settings() -> void:
 	if audio:
 		audio.volume_db = linear_to_db(maxf(sound_volume, 0.001)) - 2.0
 	_save_settings()
+
+# ---------------------------------------------------------------- keybinds
+# Architecture: KeybindSettings node (scripts/settings/) owns binding
+# data, persistence, and profiles. KeybindSettingsPanel scene
+# (scenes/menus/ + scripts/menus/) owns the menu and capture state.
+# Main only instantiates/connects them, routes panel visibility and
+# capture keys, and queries bindings for input/help/labels.
+func _bound_key(action: String) -> int:
+	return keybind_settings.bound_key(action)
+
+
+func _key_name(code: int) -> String:
+	return keybind_settings.key_name(code)
+
+
+func _action_for_key(code: int) -> String:
+	return keybind_settings.action_for_key(code)
+
+
+func _event_key_code(event: InputEventKey) -> int:
+	# Physical position first (layout-independent WASD etc.), falling
+	# back to logical keycode for synthetic/headless events.
+	return int(event.physical_keycode) if int(event.physical_keycode) != 0 else int(event.keycode)
+
+
+func _bound_pressed(action: String) -> bool:
+	return keybind_settings.is_pressed(action)
+
+
+func _refresh_keybind_labels() -> void:
+	if help_menu_button:
+		help_menu_button.text = "Help (%s)." % _key_name(_bound_key("help"))
+	if stop_speech_button:
+		stop_speech_button.text = "Stop current speech (%s)." % _key_name(_bound_key("stop_speech"))
+	if help_box:
+		_build_help()
+	if keybind_panel and keybind_panel.visible:
+		keybind_panel.refresh()
+
+
+func _open_keybinds() -> void:
+	keybind_panel.capture_action = ""
+	var owner := get_viewport().gui_get_focus_owner()
+	keybind_options_index = _panel_entries(options_panel).find(owner) if owner != null else -1
+	keybind_panel.refresh()
+	show_panel(keybind_panel)
+
+
+func _keybind_shot() -> void:
+	# Rendered-path check for the separate keybind menu scene.
+	show_panel(options_panel)
+	_open_keybinds()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	var img := get_viewport().get_texture().get_image()
+	var err := img.save_png("/tmp/lakesong-keybind-panel.png")
+	print("KEYBIND SHOT err=%d size=%s panel_visible=%s focus=%s" % [err, str(img.get_size()), str(keybind_panel.visible), _entry_text(get_viewport().gui_get_focus_owner())])
+	_quit_clean(0 if err == OK else 1)
+
+
+func _close_keybinds() -> void:
+	keybind_panel.capture_action = ""
+	show_panel(options_panel)
+	var entry := _choose_entry(options_panel, "Keybind settings.", keybind_options_index)
+	if entry != null:
+		_focus_entry(options_panel, entry, true)
 
 
 # ---------------------------------------------------------------- speech
@@ -1325,7 +1407,8 @@ func _build_ui() -> void:
 	menu_buttons.append(_button(m[1], "New Game.", func() -> void: start_host()))
 	menu_buttons.append(_button(m[1], "Join Game.", func() -> void: show_panel(join_panel)))
 	menu_buttons.append(_button(m[1], "Options.", func() -> void: _open_options(menu_panel)))
-	menu_buttons.append(_button(m[1], "Help (H).", func() -> void: _open_help(menu_panel)))
+	help_menu_button = _button(m[1], "Help (%s)." % _key_name(_bound_key("help")), func() -> void: _open_help(menu_panel))
+	menu_buttons.append(help_menu_button)
 	menu_buttons.append(_button(m[1], "Exit game.", func() -> void: _quit_clean(0)))
 	_label(m[1], "Arrow keys move between buttons. Enter selects.", 17)
 
@@ -1397,12 +1480,31 @@ func _build_ui() -> void:
 		set_speech_enabled(not speech_enabled))
 	_button(o[1], "Test speech.", func() -> void:
 		speak("LakeSong speech test. The clearing is ready."))
-	_button(o[1], "Stop current speech (K).", func() -> void: stop_current_speech())
+	stop_speech_button = _button(o[1], "Stop current speech (%s)." % _key_name(_bound_key("stop_speech")), func() -> void: stop_current_speech())
+	_button(o[1], "Keybind settings.", func() -> void: _open_keybinds())
 	_button(o[1], "Reset saved game.", func() -> void:
 		if FileAccess.file_exists(SAVE_PATH):
 			DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 		speak("Saved game reset."))
 	options_back_button = _button(o[1], "Back to main menu (Escape).", func() -> void: _close_options())
+
+	keybind_panel = KeybindSettingsPanelScene.instantiate()
+	add_child(keybind_panel)
+	keybind_box = keybind_panel.box
+	all_boxes.append(keybind_box)
+	keybind_panel.setup(keybind_settings, {
+		"make_button": func(parent: Container, text: String, callable: Callable) -> Button: return _button(parent, text, callable),
+		"make_label": func(parent: Container, text: String, size: int = 20) -> Label: return _label(parent, text, size),
+		"clear_box": func(box: VBoxContainer) -> void: _clear_box(box),
+		"restore_focus": func(box: VBoxContainer, panel: Control, wanted: String, wanted_index: int) -> void: _restore_focus(box, panel, wanted, wanted_index),
+		"focused_text": func(box: VBoxContainer) -> String: return _focused_text(box),
+		"focused_index": func(panel: Control) -> int: return _focused_entry_index(panel),
+		"tag_line_edit": func(le: LineEdit, label: String) -> void: _tag_line_edit(le, label),
+		"speak": func(text: String) -> void: speak(text),
+		"play_error": func() -> void: audio.play("error"),
+	})
+	keybind_panel.close_requested.connect(_close_keybinds)
+	keybind_panel.bindings_changed.connect(_refresh_keybind_labels)
 
 	var p := _panel("Paused")
 	pause_panel = p[0]
@@ -1456,7 +1558,7 @@ func _fit_all_panels() -> void:
 
 
 func all_panels() -> Array:
-	return [menu_panel, join_panel, options_panel, pause_panel, fire_panel, inv_panel, chat_panel, help_panel, gps_panel, log_panel]
+	return [menu_panel, join_panel, options_panel, keybind_panel, pause_panel, fire_panel, inv_panel, chat_panel, help_panel, gps_panel, log_panel]
 
 
 func hide_panels() -> void:
@@ -1583,7 +1685,7 @@ func show_menu() -> void:
 	# Initial/return menu focus is guaranteed, never left null.
 	if menu_buttons.size() > 0 and not menu_buttons[0].has_focus():
 		_focus_entry(menu_panel, menu_buttons[0], true)
-	speak("LakeSong main menu. New Game. Press H for help.")
+	speak("LakeSong main menu. New Game. Press %s for help." % _key_name(_bound_key("help")))
 
 
 func return_to_menu(message: String, focus_index: int = 1) -> void:
@@ -1627,34 +1729,40 @@ func _cycle_voice() -> void:
 
 
 func _build_help() -> void:
+	var wanted := _focused_text(help_box)
+	var wanted_index := _focused_entry_index(help_panel)
+	_clear_box(help_box)
+	var k := func(action: String) -> String: return _key_name(_bound_key(action))
 	var entries := [
-		"Movement: W, A, S, D keys.",
-		"Turn: Q and E keys, or Left and Right arrow keys. Look: Up and Down arrow keys.",
-		"Jump: Space key.",
-		"Interact and gather: F key.",
-		"Sonar scan: N key or Tab key. The partner is always named first.",
-		"GPS: G key. Choose camp, lake shore, forest edge, stone outcrop, or partner.",
-		"Spoken map: M key.",
-		"Announcement log: J key. Entries are selectable one at a time.",
-		"Repeat last announcement: L key. Stop current speech: K key (temporary, next announcement still speaks). Speech on or off permanently: Options, Speech: On or Speech: Off.",
-		"Inventory and crafting: I key. Crafting is done in the inventory screen.",
-		"Status readout: T key. Camp direction: C key. Partner direction: P key.",
-		"Partner beacon on or off: B key.",
-		"Place block: R key. Remove placed block: X key. Change selected block: V key.",
-		"Chat: Enter key opens chat in game, activates the selected menu item, and submits text fields. Escape key only closes the open menu one level; in game with no menu open, Escape opens the pause menu with Save game and Save and exit to menu; at the main menu, Escape does nothing.",
-		"Help: H key only opens help, or closes help when help is open. H types the letter H in text fields and does nothing else.",
-		"Menus: Up and Down arrow keys and Tab move selection one step at a time. Left and Right arrow keys adjust a focused slider; in game they turn, as Q and E do. Enter or Space activates the selected item. Only the selected item is spoken. If menu focus is ever lost, the next key first restores selection, then does only that key's stated job; Enter or Space used for recovery does not also activate. No mouse is needed.",
+		"Movement: %s, %s, %s, %s keys." % [k.call("move_forward"), k.call("strafe_left"), k.call("move_back"), k.call("strafe_right")],
+		"Turn: %s and %s keys, or Left and Right arrow keys. Look: %s and %s keys." % [k.call("turn_left"), k.call("turn_right"), k.call("look_up"), k.call("look_down")],
+		"Jump: %s key." % k.call("jump"),
+		"Interact and gather: %s key." % k.call("interact"),
+		"Sonar scan: %s key or Tab key. The partner is always named first." % k.call("sonar"),
+		"GPS: %s key. Choose camp, lake shore, forest edge, stone outcrop, or partner." % k.call("gps"),
+		"Spoken map: %s key." % k.call("spoken_map"),
+		"Announcement log: %s key. Entries are selectable one at a time." % k.call("announcement_log"),
+		"Repeat last announcement: %s key. Stop current speech: %s key (temporary, next announcement still speaks). Speech on or off permanently: Options, Speech: On or Speech: Off." % [k.call("repeat_announcement"), k.call("stop_speech")],
+		"Inventory and crafting: %s key. Crafting is done in the inventory screen." % k.call("inventory"),
+		"Status readout: %s key. Camp direction: %s key. Partner direction: %s key." % [k.call("status"), k.call("camp_direction"), k.call("partner_direction")],
+		"Partner beacon on or off: %s key." % k.call("partner_beacon"),
+		"Place block: %s key. Remove placed block: %s key. Change selected block: %s key." % [k.call("place_block"), k.call("remove_block"), k.call("change_block")],
+		"Chat: %s key opens chat in game. Enter key activates the selected menu item and submits text fields. Escape key only closes the open menu one level; in game with no menu open, Escape opens the pause menu with Save game and Save and exit to menu; at the main menu, Escape does nothing." % k.call("chat"),
+		"Help: %s key only opens help, or closes help when help is open. In text fields, that key types its letter and does nothing else." % k.call("help"),
+		"Keybind settings: Options, Keybind settings. Select an action, then press the new key; Escape cancels capture. Escape, Enter, Space, and Tab are reserved menu keys and cannot be assigned to another action. If a key is already used, the two actions swap keys so no action is unbound. Save keybind settings saves named profiles on this device; profiles can be loaded, overwritten, and deleted in Keybind settings. Reset keybinds to defaults does not delete saved profiles.",
+		"Menus: Up and Down arrow keys and Tab move selection one step at a time. Left and Right arrow keys adjust a focused slider; in game they turn. Enter or Space activates the selected item. Only the selected item is spoken. If menu focus is ever lost, the next key first restores selection, then does only that key's stated job; Enter or Space used for recovery does not also activate. No mouse is needed.",
 		"Join Game: Cancel Join (Escape) button or Escape key closes the join menu, cancelling joining or connecting, and returns to the main menu.",
-		"LAN play: one instance per computer on the same network. Host chooses New Game and hears the LAN address, port, and 6-digit LAN PIN. Partner chooses Join Game, enters the PIN, and chooses Join with PIN. Status key T repeats the host address and PIN.",
+		"LAN play: one instance per computer on the same network. Host chooses New Game and hears the LAN address, port, and 6-digit LAN PIN. Partner chooses Join Game, enters the PIN, and chooses Join with PIN. Status key %s repeats the host address and PIN." % k.call("status"),
 		"Firewall: allow LakeSong on private networks. Discovery uses UDP port 47771 and the game uses TCP port 47770. If discovery is blocked, Join by Address uses the host LAN address, port, and PIN.",
 		"Cooking sound: while soup cooks, boiling water at the campfire bubbles slowly at first and gradually faster as the soup nears done, then stops when cooking completes or is cancelled. Sound volume controls it; Speech Off and Stop current speech do not silence it.",
-		"Water: fill the jug or the pot at the lake shore with F. A full jug can add water to a pot already on the campfire. The pot can be emptied or removed from the campfire menu.",
+		"Water: fill the jug or the pot at the lake shore with %s. A full jug can add water to a pot already on the campfire. The pot can be emptied or removed from the campfire menu." % k.call("interact"),
 		"Rocks and trees are solid. The player steps up onto low rocks and placed blocks, slides along trunks, bushes, and the campfire, and is moved clear automatically if a save or a placed block ever overlaps the player. No key is needed for recovery.",
 		"Crash log: recent action names only, with no chat text, PIN, or addresses, are kept in the LakeSong user folder as lakesong_crash_log.txt. If the game closes unexpectedly, that file holds the last actions before the close.",
 	]
 	for entry in entries:
 		_button(help_box, entry, func(e: String = entry) -> void: speak(e))
-	_button(help_box, "Close help (H or Escape).", func() -> void: close_help())
+	_button(help_box, "Close help (%s or Escape)." % k.call("help"), func() -> void: close_help())
+	_restore_focus(help_box, help_panel, wanted, wanted_index)
 
 
 func _build_gps() -> void:
@@ -2037,7 +2145,7 @@ func _enter_game() -> void:
 	vel_y = 0.0
 	_depenetrate()
 	_sync_cooking_sound()
-	announce("LakeSong. Clearing, camp nearby, lake to the southeast, forest to the west. Press H for help. Tab scans surroundings.", 0)
+	announce("LakeSong. Clearing, camp nearby, lake to the southeast, forest to the west. Press %s for help. %s or Tab scans surroundings." % [_key_name(_bound_key("help")), _key_name(_bound_key("sonar"))], 0)
 
 
 func save_game_only() -> void:
@@ -2701,10 +2809,15 @@ func _input(event: InputEvent) -> void:
 	# Keyboard-access softlock guard: _input runs before GUI handling.
 	# ANY key press while a menu/panel is open first recovers focus
 	# immediately if it is null/invalid/outside the panel, so arrows,
-	# Tab, Enter, Escape, H, or any other key can never leave the
-	# player stranded needing a mouse click.
+	# Tab, Enter, Escape, help key, or any other key can never leave
+	# the player stranded needing a mouse click.
 	if event is InputEventKey and event.pressed:
-		var k := (event as InputEventKey).keycode
+		var k := _event_key_code(event)
+		if keybind_panel and keybind_panel.capture_action != "":
+			if not event.echo:
+				keybind_panel.handle_capture_key(k)
+			get_viewport().set_input_as_handled()
+			return
 		var panel := _visible_panel()
 		if panel != null:
 			if not _focus_owner_valid(panel):
@@ -2714,8 +2827,8 @@ func _input(event: InputEvent) -> void:
 					# Recovery press only; do not also activate.
 					get_viewport().set_input_as_handled()
 					return
-			if k == KEY_H and not event.echo:
-				# H only toggles help. In a text field it types H.
+			if k == _bound_key("help") and not event.echo:
+				# Help key only toggles help. In a text field it types.
 				if get_viewport().gui_get_focus_owner() is LineEdit:
 					return
 				_toggle_help(panel)
@@ -2726,6 +2839,8 @@ func _input(event: InputEvent) -> void:
 				# from text fields. At the main menu it is a no-op.
 				if connecting or panel == join_panel:
 					cancel_join()
+				elif panel == keybind_panel:
+					_close_keybinds()
 				elif panel == options_panel:
 					_close_options()
 				elif panel == help_panel:
@@ -2740,14 +2855,14 @@ func _input(event: InputEvent) -> void:
 		elif not in_game and not shot_mode and mp_test_mode == "":
 			# No panel at menu level: restore the main menu at once.
 			show_menu()
-			if k == KEY_H and not event.echo:
+			if k == _bound_key("help") and not event.echo:
 				_open_help(menu_panel)
 			if k in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_ESCAPE]:
 				get_viewport().set_input_as_handled()
 				return
-		if k == KEY_K and not event.echo:
+		if k == _bound_key("stop_speech") and not event.echo:
 			# Temporary stop-current-speech, anywhere except text entry
-			# (chat, address, port, PIN fields keep the letter K).
+			# (chat, address, port, PIN, profile fields keep the letter).
 			if not (get_viewport().gui_get_focus_owner() is LineEdit):
 				stop_current_speech()
 				get_viewport().set_input_as_handled()
@@ -2757,62 +2872,68 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not in_game:
 		return
 	if event is InputEventKey and event.pressed and not event.echo:
-		var k := (event as InputEventKey).keycode
+		var k := _event_key_code(event)
 		if any_panel_open():
 			if k == KEY_ESCAPE:
 				last_activation_msec = Time.get_ticks_msec()
 				hide_panels()
 			return
-		# Rapid Enter/Escape right after a panel transition (Resume,
+		# Rapid chat/Escape right after a panel transition (Resume,
 		# Close, chat submit) must not immediately open chat/pause.
-		if k in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER] and Time.get_ticks_msec() - last_activation_msec < ACTIVATION_LOCK_MSEC:
+		if k in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, _bound_key("chat")] and Time.get_ticks_msec() - last_activation_msec < ACTIVATION_LOCK_MSEC:
 			return
-		match k:
-			KEY_ESCAPE:
-				show_panel(pause_panel)
-			KEY_TAB, KEY_N:
+		if k == KEY_ESCAPE:
+			show_panel(pause_panel)
+			return
+		if k == KEY_TAB:
+			scan_surroundings()
+			return
+		if k == KEY_KP_ENTER and _bound_key("chat") == KEY_ENTER:
+			k = KEY_ENTER
+		match _action_for_key(k):
+			"sonar":
 				scan_surroundings()
-			KEY_G:
+			"gps":
 				show_panel(gps_panel)
-			KEY_M:
+			"spoken_map":
 				speak(spoken_map())
-			KEY_J:
+			"announcement_log":
 				_refresh_log_panel()
 				show_panel(log_panel)
-			KEY_L:
+			"repeat_announcement":
 				if last_spoken != "":
 					speak(last_spoken, true, false)
-			KEY_K:
+			"stop_speech":
 				stop_current_speech()  # also handled in _input; harmless repeat
-			KEY_F:
+			"interact":
 				interact()
-			KEY_R:
+			"place_block":
 				place_block()
-			KEY_X:
+			"remove_block":
 				remove_block()
-			KEY_I:
+			"inventory":
 				_refresh_inv_panel()
 				suppress_next_button_speech = true
 				show_panel(inv_panel)
 				speak(inv.describe())
-			KEY_T:
+			"status":
 				status_readout()
-			KEY_C:
+			"camp_direction":
 				speak(describe_target("Camp", CAMP))
-			KEY_P:
+			"partner_direction":
 				speak(describe_target("Partner", partner_pos) if partner_known else "Partner not connected.")
-			KEY_B:
+			"partner_beacon":
 				beacon_on = not beacon_on
 				speak("Partner beacon %s." % ("on" if beacon_on else "off"))
-			KEY_V:
+			"change_block":
 				selected_block = "stone_block" if selected_block == "plank_block" else "plank_block"
 				speak("Selected block: %s." % Core.ITEM_NAMES[selected_block])
-			KEY_ENTER, KEY_KP_ENTER:
+			"chat":
 				last_activation_msec = Time.get_ticks_msec()
 				show_panel(chat_panel)
-			KEY_H:
+			"help":
 				_open_help(null)
-			KEY_SPACE:
+			"jump":
 				if on_ground:
 					vel_y = 4.6
 					on_ground = false
@@ -2822,7 +2943,7 @@ func interact() -> void:
 	var it := nearest_interactable()
 	_crash_log("interact kind=%s id=%s" % [str(it.get("kind", "none")), str(it.get("id", "none"))], true)
 	if it.is_empty():
-		announce("Nothing within reach. Tab scans surroundings.", 0)
+		announce("Nothing within reach. %s or Tab scans surroundings." % _key_name(_bound_key("sonar")), 0)
 		audio.play("error")
 		return
 	if it["kind"] == "campfire":
@@ -2942,25 +3063,25 @@ func transform_rpc(pos: Vector3, remote_yaw: float) -> void:
 
 func _move(dt: float) -> void:
 	var turn := 0.0
-	if Input.is_key_pressed(KEY_Q) or Input.is_key_pressed(KEY_LEFT):
+	if _bound_pressed("turn_left") or Input.is_key_pressed(KEY_LEFT):
 		turn += 1.0
-	if Input.is_key_pressed(KEY_E) or Input.is_key_pressed(KEY_RIGHT):
+	if _bound_pressed("turn_right") or Input.is_key_pressed(KEY_RIGHT):
 		turn -= 1.0
 	yaw += turn * 1.9 * dt
-	if Input.is_key_pressed(KEY_UP):
+	if _bound_pressed("look_up"):
 		pitch = clampf(pitch + 1.2 * dt, -0.9, 0.9)
-	if Input.is_key_pressed(KEY_DOWN):
+	if _bound_pressed("look_down"):
 		pitch = clampf(pitch - 1.2 * dt, -0.9, 0.9)
 	var forward := Vector3(-sin(yaw), 0, -cos(yaw))
 	var right := Vector3(cos(yaw), 0, -sin(yaw))
 	var wish := Vector3.ZERO
-	if Input.is_key_pressed(KEY_W):
+	if _bound_pressed("move_forward"):
 		wish += forward
-	if Input.is_key_pressed(KEY_S):
+	if _bound_pressed("move_back"):
 		wish -= forward
-	if Input.is_key_pressed(KEY_D):
+	if _bound_pressed("strafe_right"):
 		wish += right
-	if Input.is_key_pressed(KEY_A):
+	if _bound_pressed("strafe_left"):
 		wish -= right
 	var in_water := surface_at(_cell_coord(player_pos.x), _cell_coord(player_pos.z)) == "water"
 	var speed := 2.2 if in_water else 4.2
@@ -4069,6 +4190,157 @@ func _run_selftest() -> void:
 	check.call("soak movement gather menu no overlap capped", _overlapping_solid(player_pos).is_empty() and announcement_log.size() <= LOG_MAX and crash_log_lines.size() <= 40)
 	print("COLLISION depenetrations=%d soak_pos=%s orphans=%d" % [depenetration_count, str(player_pos), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
 
+	# ---- Custom keybinds + profiles (separate nodes/scripts).
+	# Snapshot device settings/profiles first; restore byte-for-byte
+	# after, so self-test never destroys player settings or profiles.
+	var kb_settings_snapshot := ""
+	var kb_settings_existed := FileAccess.file_exists(SETTINGS_PATH)
+	if kb_settings_existed:
+		var sf := FileAccess.open(SETTINGS_PATH, FileAccess.READ)
+		if sf:
+			kb_settings_snapshot = sf.get_as_text()
+	var kb_profiles_snapshot := ""
+	var kb_profiles_existed := FileAccess.file_exists(keybind_settings.PROFILES_PATH)
+	if kb_profiles_existed:
+		var pf := FileAccess.open(keybind_settings.PROFILES_PATH, FileAccess.READ)
+		if pf:
+			kb_profiles_snapshot = pf.get_as_text()
+	keybind_settings.reset_to_defaults()
+	_refresh_keybind_labels()
+	check.call("keybind settings separate node script", has_node("KeybindSettings") and get_node("KeybindSettings").get_script().resource_path == "res://scripts/settings/keybind_settings.gd")
+	check.call("keybind panel separate scene node script", keybind_panel.name == "KeybindSettingsPanel" and keybind_panel.get_script().resource_path == "res://scripts/menus/keybind_settings_panel.gd" and keybind_panel.scene_file_path == "res://scenes/menus/keybind_settings_panel.tscn")
+	check.call("keybind defaults", _bound_key("move_forward") == KEY_W and _bound_key("help") == KEY_H and _bound_key("stop_speech") == KEY_K and _bound_key("chat") == KEY_ENTER and _bound_key("jump") == KEY_SPACE)
+	var kb_option_labels: Array[String] = []
+	for b in options_panel.find_children("", "Button", true, false):
+		if not _is_dying(b):
+			kb_option_labels.append(b.text)
+	check.call("options has keybind settings", kb_option_labels.has("Keybind settings."))
+	show_panel(options_panel)
+	focus_text.call(options_panel, "Keybind settings.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("keybind panel opens focused first action", keybind_panel.visible and owner_text.call() == "Move forward: W.")
+	var kb_labels: Array[String] = []
+	for b in keybind_panel.find_children("", "Button", true, false):
+		if not _is_dying(b):
+			kb_labels.append(b.text)
+	check.call("keybind panel lists actions save reset back", kb_labels.has("Interact and gather: F.") and kb_labels.has("Save keybind settings.") and kb_labels.has("Reset keybinds to defaults.") and kb_labels.has("Back to options (Escape)."))
+	# Capture + assign unused key; focus stays on same entry.
+	focus_text.call(keybind_panel, "Interact and gather: F.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("keybind capture prompt spoken", keybind_panel.capture_action == "interact" and last_spoken == "Press a key for Interact and gather. Escape cancels.")
+	_input(make_key.call(KEY_U))
+	check.call("keybind capture assigns and refocuses entry", _bound_key("interact") == KEY_U and keybind_panel.capture_action == "" and owner_text.call() == "Interact and gather: U." and last_spoken.contains("Interact and gather is now U"))
+	# Actual dispatch uses new key, old key no longer interacts.
+	in_game = true
+	hide_panels()
+	player_pos = Vector3(-16.0, ground_top(-16.0, 16.0), 16.0)
+	last_spoken = ""
+	_unhandled_input(make_key.call(KEY_F))
+	check.call("old interact key no longer dispatches", last_spoken == "")
+	_unhandled_input(make_key.call(KEY_U))
+	check.call("new interact key dispatches", last_spoken.begins_with("Nothing within reach."))
+	# Held-key polling mapping: bound key is the polled key.
+	check.call("movement polling mapping uses binding", _action_for_key(_bound_key("move_forward")) == "move_forward" and _bound_key("move_forward") == KEY_W)
+	# Conflict swaps, no action unbound.
+	show_panel(keybind_panel)
+	keybind_panel.refresh("Interact and gather: U.")
+	focus_text.call(keybind_panel, "Interact and gather: U.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	_input(make_key.call(KEY_G))
+	check.call("keybind conflict swaps bindings", _bound_key("interact") == KEY_G and _bound_key("gps") == KEY_U and last_spoken.contains("Bindings swapped"))
+	# Reserved keys refused with reason; Escape cancels capture only.
+	focus_text.call(keybind_panel, "Interact and gather: G.")
+	reset_lock.call()
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	_input(make_key.call(KEY_TAB))
+	check.call("reserved tab refused binding kept panel open", _bound_key("interact") == KEY_G and keybind_panel.visible and last_spoken.contains("Tab is reserved"))
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Interact and gather: G.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape cancels capture not panel", keybind_panel.visible and keybind_panel.capture_action == "" and _bound_key("interact") == KEY_G and last_spoken.contains("cancelled"))
+	# Help/labels reflect custom help key, then restore via profile flow.
+	var help_assign: Dictionary = keybind_settings.assign("help", KEY_Y)
+	_refresh_keybind_labels()
+	check.call("custom help key in labels and help", bool(help_assign["ok"]) and help_menu_button.text == "Help (Y)." and "Help: Y key" in " ".join(help_box.find_children("", "Button", true, false).map(func(b: Variant) -> String: return b.text)))
+	show_panel(keybind_panel)
+	keybind_panel.refresh()
+	# Profiles: empty name refused, save, change, load, overwrite, delete.
+	keybind_panel.profile_input.text = "   "
+	var empty_save: Dictionary = keybind_settings.save_profile(keybind_panel.profile_input.text)
+	check.call("empty profile name refused", not bool(empty_save["ok"]))
+	keybind_panel.profile_input.text = "Selftest Profile"
+	keybind_panel.refresh("Save keybind settings.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Save keybind settings.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("profile saved listed", keybind_settings.profile_names().has("Selftest Profile") and last_spoken.contains("saved"))
+	keybind_settings.assign("interact", KEY_U)
+	_refresh_keybind_labels()
+	keybind_panel.refresh("Load profile: Selftest Profile.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Load profile: Selftest Profile.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("profile load applies bindings", _bound_key("interact") == KEY_G and _bound_key("help") == KEY_Y and last_spoken.contains("loaded"))
+	keybind_settings.assign("interact", KEY_U)
+	var overwrite: Dictionary = keybind_settings.save_profile("Selftest Profile")
+	keybind_settings.assign("interact", KEY_G)
+	var reload_profile: Dictionary = keybind_settings.load_profile("Selftest Profile")
+	check.call("profile overwrite reloads new bindings", bool(overwrite["ok"]) and bool(reload_profile["ok"]) and _bound_key("interact") == KEY_U)
+	# Persistence reload from settings cfg.
+	keybind_settings.bindings = keybind_settings.default_bindings()
+	keybind_settings.load_bindings()
+	check.call("keybind persistence reload", _bound_key("interact") == KEY_U and _bound_key("help") == KEY_Y)
+	# Invalid saved data sanitizes safely.
+	var sanitized: Dictionary = keybind_settings.sanitize({"help": KEY_ESCAPE, "interact": KEY_W, "move_forward": KEY_W, "gps": 999999})
+	check.call("invalid duplicate reserved bindings sanitize", int(sanitized["help"]) == KEY_H and int(sanitized["move_forward"]) == KEY_W and int(sanitized["interact"]) != KEY_W and int(sanitized["gps"]) == KEY_G)
+	# Reset defaults keeps profiles; delete removes only that profile.
+	keybind_panel.refresh("Reset keybinds to defaults.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Reset keybinds to defaults.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("reset defaults keeps profiles", _bound_key("help") == KEY_H and _bound_key("interact") == KEY_F and keybind_settings.profile_names().has("Selftest Profile"))
+	keybind_panel.refresh("Delete profile: Selftest Profile.")
+	reset_lock.call()
+	focus_text.call(keybind_panel, "Delete profile: Selftest Profile.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("profile deleted", not keybind_settings.profile_names().has("Selftest Profile") and last_spoken.contains("deleted"))
+	# Focus recovery + rapid Enter in keybind panel; Escape to Options.
+	get_viewport().gui_release_focus()
+	_input(make_key.call(KEY_DOWN))
+	check.call("keybind panel null focus recovers by key", keybind_panel.visible and _focus_owner_valid(keybind_panel))
+	reset_lock.call()
+	check.call("rapid enter keybind panel focus kept", burst.call() and _visible_panel() != null and _focus_owner_valid(_visible_panel()))
+	_open_keybinds()
+	keybind_panel.refresh("Move forward: W.")
+	focus_text.call(keybind_panel, "Move forward: W.")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape keybind panel returns options entry", options_panel.visible and owner_text.call() == "Keybind settings.")
+	# Restore device settings/profiles byte-for-byte.
+	if kb_settings_existed:
+		var rf := FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
+		if rf:
+			rf.store_string(kb_settings_snapshot)
+			rf.flush()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(SETTINGS_PATH))
+	if kb_profiles_existed:
+		var rpf := FileAccess.open(keybind_settings.PROFILES_PATH, FileAccess.WRITE)
+		if rpf:
+			rpf.store_string(kb_profiles_snapshot)
+			rpf.flush()
+	else:
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(keybind_settings.PROFILES_PATH))
+	keybind_settings.load_bindings()
+	_load_settings()
+	_refresh_keybind_labels()
+	in_game = false
+	show_menu()
+	print("KEYBINDS actions=%d profiles_restored=%s help=%s interact=%s" % [keybind_settings.ACTIONS.size(), str(FileAccess.file_exists(keybind_settings.PROFILES_PATH) == kb_profiles_existed), _key_name(_bound_key("help")), _key_name(_bound_key("interact"))])
+
 	print("FOCUSGUARD recoveries=%d owner=%s panel_visible=%s" % [focus_guard_recoveries, owner_text.call(), str(_visible_panel() != null)])
 	if speech_enabled != prior_speech_enabled:
 		set_speech_enabled(prior_speech_enabled)
@@ -4206,6 +4478,15 @@ func _run_leaktest() -> void:
 		cancel_join()
 	await get_tree().process_frame
 	_leak_sample("discovery_cycles")
+	# Keybind panel rebuild cycles (separate menu node): repeated
+	# refresh must free dying entries and keep counts flat.
+	show_panel(keybind_panel)
+	for i in 60:
+		keybind_panel.refresh()
+	hide_panels()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	_leak_sample("keybind_panel_cycles")
 	for i in 60:
 		chat_rpc("Leak test chat only %d" % i, 1)
 	await get_tree().process_frame
