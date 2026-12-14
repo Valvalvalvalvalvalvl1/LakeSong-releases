@@ -82,6 +82,15 @@ var my_id:
 var announce_label:
 	get: return host.announce_label
 	set(value): host.announce_label = value
+var hud_label:
+	get: return host.hud_label
+	set(value): host.hud_label = value
+var hud_panel:
+	get: return host.hud_panel
+	set(value): host.hud_panel = value
+var announce_panel:
+	get: return host.announce_panel
+	set(value): host.announce_panel = value
 var menu_panel:
 	get: return host.menu_panel
 	set(value): host.menu_panel = value
@@ -160,6 +169,17 @@ var gps_panel:
 var log_panel:
 	get: return host.log_panel
 	set(value): host.log_panel = value
+var whats_new_panel:
+	get: return host.whats_new_panel
+	set(value): host.whats_new_panel = value
+var whats_new_box:
+	get: return host.whats_new_box
+	set(value): host.whats_new_box = value
+var version_link_button:
+	get: return host.version_link_button
+	set(value): host.version_link_button = value
+var version_info:
+	get: return host.version_info
 var help_box:
 	get: return host.help_box
 	set(value): host.help_box = value
@@ -270,6 +290,10 @@ func show_panel(...args: Array):
 	return host.menu_system.callv("show_panel", args)
 func _open_options(...args: Array):
 	return host.menu_system.callv("_open_options", args)
+func _open_help(...args: Array):
+	return host.menu_system.callv("_open_help", args)
+func _fit_all_panels(...args: Array):
+	return host.menu_system.callv("_fit_all_panels", args)
 func show_menu(...args: Array):
 	return host.menu_system.callv("show_menu", args)
 func return_to_menu(...args: Array):
@@ -280,6 +304,10 @@ func spoken_map(...args: Array):
 	return host.menu_system.callv("spoken_map", args)
 func _refresh_log_panel(...args: Array):
 	return host.menu_system.callv("_refresh_log_panel", args)
+func _open_whats_new(...args: Array):
+	return host.menu_system.callv("_open_whats_new", args)
+func _close_whats_new(...args: Array):
+	return host.menu_system.callv("_close_whats_new", args)
 func generate_pin(...args: Array):
 	return host.network_system.callv("generate_pin", args)
 func spoken_pin(...args: Array):
@@ -490,7 +518,7 @@ func _run_selftest() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SAVE_PATH))
 
 	# Menu buttons exist, labelled with terminal punctuation, signals wired.
-	check.call("menu has five buttons", menu_buttons.size() == 5)
+	check.call("menu has five buttons plus version link", menu_buttons.size() == 6)
 	var labels_ok = true
 	var signals_ok = true
 	for b in menu_buttons:
@@ -605,7 +633,7 @@ func _run_selftest() -> void:
 	cancel_join()
 	check.call("cancel during pin search cleans socket", not searching and not connecting and discovery_peer == null and menu_panel.visible and get_viewport().gui_get_focus_owner() == menu_buttons[1])
 	start_pin_search("12")
-	check.call("short pin refused without search", not searching and last_spoken.begins_with("Enter the 6-digit LAN PIN"))
+	check.call("short pin refused without search", not searching and last_spoken.begins_with("Enter exactly 6 PIN digits"))
 	# Manual fallback still starts and cancels.
 	start_join("127.0.0.1", 1, "123456")
 	check.call("manual address join cancellable", connecting and join_panel.visible)
@@ -843,6 +871,7 @@ func _run_selftest() -> void:
 		[fire_panel, "Close campfire menu (Escape)."], [inv_panel, "Close inventory (Escape)."],
 		[chat_panel, "Chat message."], [help_panel, "Close help (H or Escape)."],
 		[gps_panel, "GPS: Camp."], [log_panel, "Close announcement log (Escape)."],
+		[whats_new_panel, "Close what's new (Escape)."],
 	]
 	var null_key_ok = true
 	var null_frame_ok = true
@@ -988,9 +1017,11 @@ func _run_selftest() -> void:
 	_input(make_key.call(KEY_ESCAPE))
 	check.call("escape closes chat", not any_panel_open())
 	_unhandled_input(make_key.call(KEY_ESCAPE))
-	check.call("rapid escape after close no pause", not pause_panel.visible)
+	check.call("rapid escape after close opens pause", pause_panel.visible and owner_text.call() == "Resume (Escape).")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape pause resumes after rapid route", not any_panel_open())
 	reset_lock.call()
-	_unhandled_input(make_key.call(KEY_ESCAPE))
+	_input(make_key.call(KEY_ESCAPE))
 	check.call("escape opens pause focused", pause_panel.visible and owner_text.call() == "Resume (Escape).")
 
 	# Key-scope matrix: Escape only closes the open menu one level, or
@@ -1482,6 +1513,439 @@ func _run_selftest() -> void:
 	focus_text.call(keybind_panel, "Move forward: W.")
 	_input(make_key.call(KEY_ESCAPE))
 	check.call("escape keybind panel returns options entry", options_panel.visible and owner_text.call() == "Keybind settings.")
+	# Princeton OIT game accessibility: AccessKit name/role/value,
+	# panel headings, native controls, visible focus, focus chain,
+	# slider values, form labels/instructions, specific errors,
+	# text scaling with scrolling panels.
+	check.call("accesskit support enabled", int(ProjectSettings.get_setting("accessibility/general/accessibility_support", 0)) == 1)
+	_refresh_inv_panel()
+	_refresh_fire_panel()
+	var acc_panels_ok = true
+	var acc_entries_ok = true
+	var acc_focus_ok = true
+	for acc_panel in all_panels():
+		show_panel(acc_panel)
+		if acc_panel.accessibility_name == "" or acc_panel.accessibility_description == "":
+			acc_panels_ok = false
+		var acc_title = acc_panel.get_node_or_null("Center/Panel/Scroll/Box/Title") as Label
+		if acc_title == null or acc_title.accessibility_name == "":
+			acc_panels_ok = false
+		for acc_entry in _panel_entries(acc_panel):
+			if acc_entry.accessibility_name == "" or acc_entry.accessibility_description == "":
+				acc_entries_ok = false
+			if acc_entry is Button and acc_entry.accessibility_name != acc_entry.text:
+				acc_entries_ok = false
+			if acc_entry is HSlider and not acc_entry.accessibility_description.contains("Value"):
+				acc_entries_ok = false
+			if acc_entry is LineEdit and not acc_entry.accessibility_description.contains("Text field"):
+				acc_entries_ok = false
+			if str(acc_entry.focus_next) == "" or str(acc_entry.focus_previous) == "":
+				acc_focus_ok = false
+			if acc_entry is Button:
+				var acc_style = acc_entry.get_theme_stylebox("focus") as StyleBoxFlat
+				if acc_style == null or acc_style.border_width_left < 3:
+					acc_focus_ok = false
+	check.call("princeton panel headings accessible names", acc_panels_ok)
+	check.call("princeton every focusable name role value", acc_entries_ok)
+	check.call("princeton visible focus and tab chain", acc_focus_ok)
+	check.call("princeton form labels instructions", host.ip_input.accessibility_name == "Host address." and host.pin_input.accessibility_description.contains("6-digit") and chat_input.accessibility_name == "Chat message." and keybind_panel.profile_input.accessibility_description.contains("saves the profile"))
+	check.call("princeton live status regions", announce_label.accessibility_live == 1 and host.join_status_label.accessibility_live == 1)
+	show_panel(options_panel)
+	var acc_sliders = options_panel.find_children("", "HSlider", true, false)
+	var acc_rate: HSlider = null
+	var acc_text_size: HSlider = null
+	for acc_s in acc_sliders:
+		if acc_s.accessibility_name == "Speech rate.":
+			acc_rate = acc_s
+		if acc_s.accessibility_name == "Text size.":
+			acc_text_size = acc_s
+	check.call("princeton text size slider present", acc_text_size != null)
+	if acc_rate:
+		acc_rate.grab_focus()
+	check.call("princeton slider focus speaks name value", acc_rate != null and last_spoken.contains("Speech rate.") and last_spoken.contains("Value"))
+	if acc_text_size:
+		acc_text_size.grab_focus()
+		acc_text_size.value = 1.2
+	check.call("princeton text size scales ui", acc_text_size != null and absf(host.text_scale - 1.2) < 0.01 and absf(get_tree().root.content_scale_factor - 1.2) < 0.01 and last_spoken.contains("120 percent"))
+	if acc_text_size:
+		acc_text_size.value = 1.0
+	start_pin_search("12")
+	check.call("princeton pin error specific unchanged", last_spoken.contains("exactly 6 PIN digits") and last_spoken.contains("No search started") and last_spoken.contains("nothing changed"))
+	var acc_empty_profile: Dictionary = keybind_settings.save_profile("   ")
+	check.call("princeton profile error specific unchanged", not bool(acc_empty_profile["ok"]) and str(acc_empty_profile["message"]).contains("unchanged"))
+	show_panel(help_panel)
+	var acc_help_text = " ".join(help_box.find_children("", "Button", true, false).map(func(b: Variant) -> String: return b.text))
+	check.call("princeton help accessibility entry", acc_help_text.contains("only selected item is spoken") and acc_help_text.contains("Text size"))
+
+	# v0.8.0 version/build link and What's new popup: explicit
+	# keyboard acceptance routes, not only code-text presence.
+	if not speech_enabled:
+		set_speech_enabled(true)
+	in_game = false
+	reset_lock.call()
+	show_menu()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var version_entries = _panel_entries(menu_panel)
+	var version_entry_names: Array[String] = []
+	for version_entry in version_entries:
+		version_entry_names.append(_entry_text(version_entry))
+	var version_rect = version_link_button.get_global_rect()
+	var announce_rect = announce_label.get_global_rect()
+	var version_focus_style = version_link_button.get_theme_stylebox("focus") as StyleBoxFlat
+	check.call("version info single source v0.8.0 build 8", version_info.VERSION == "0.8.0" and version_info.BUILD == 8 and version_info.TAG == "v0.8.0" and version_info.display_text() == "Version 0.8.0 · Build 8.")
+	check.call("version link bottom right clear of announcement", version_link_button.anchor_left == 1.0 and version_link_button.anchor_right == 1.0 and version_link_button.anchor_top == 1.0 and version_link_button.anchor_bottom == 1.0 and version_link_button.offset_right < 0.0 and version_link_button.offset_bottom < 0.0 and not version_rect.intersects(announce_rect))
+	check.call("version link after exit in menu order", version_entry_names == ["New Game.", "Join Game.", "Options.", "Help (H).", "Exit game.", "Version 0.8.0 · Build 8."] and menu_buttons[4].text == "Exit game." and menu_buttons[5] == version_link_button)
+	check.call("version link accessible name role value focus", version_link_button.accessibility_name == "Version 0.8.0 · Build 8." and version_link_button.accessibility_description.contains("Link button") and version_link_button.accessibility_description.contains("version 0.8.0, build 8") and version_focus_style != null and version_focus_style.border_width_left >= 3)
+	var whats_new_text = " ".join(version_info.whats_new_entries())
+	check.call("whats new v0.8.0 content only", version_info.whats_new_entries().size() == 10 and whats_new_text.contains("bottom right") and whats_new_text.contains("Semantic Versioning") and whats_new_text.contains("Past releases unchanged") and whats_new_text.contains("Escape opens pause") and whats_new_text.contains("Menu text wraps") and not whats_new_text.contains("Win98"))
+	# Down from Exit game reaches link and speaks selected item only;
+	# Up returns to Exit game.
+	reset_lock.call()
+	focus_text.call(menu_panel, "Exit game.")
+	Input.parse_input_event(make_key.call(KEY_DOWN))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("down exit reaches version link speaks", get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.0 · Build 8.")
+	Input.parse_input_event(make_key.call(KEY_UP))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("up version returns exit speaks", owner_text.call() == "Exit game." and last_spoken == "Exit game.")
+	# Tab / Shift+Tab logical order includes link both ways and wraps.
+	Input.parse_input_event(make_key.call(KEY_TAB))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("tab exit reaches version link", get_viewport().gui_get_focus_owner() == version_link_button)
+	var shift_tab = InputEventKey.new()
+	shift_tab.keycode = KEY_TAB
+	shift_tab.shift_pressed = true
+	shift_tab.pressed = true
+	Input.parse_input_event(shift_tab)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("shift tab version returns exit", owner_text.call() == "Exit game.")
+	focus_text.call(menu_panel, "Version 0.8.0")
+	Input.parse_input_event(make_key.call(KEY_TAB))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("tab version wraps new game", owner_text.call() == "New Game.")
+	Input.parse_input_event(shift_tab)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("shift tab new game wraps version", get_viewport().gui_get_focus_owner() == version_link_button)
+	# Focus guard: null focus recovers to intended version link by
+	# key and by frame, without skipping to another entry.
+	get_viewport().gui_release_focus()
+	_input(make_key.call(KEY_DOWN))
+	check.call("version link null focus key recovery no skip", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button)
+	get_viewport().gui_release_focus()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("version link null focus guard recovery", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button)
+	# Enter opens popup, title/version announced, first entry focused;
+	# Escape closes one level and returns focus/speech to link.
+	reset_lock.call()
+	Input.parse_input_event(make_key.call(KEY_ENTER))
+	var version_enter_release = InputEventKey.new()
+	version_enter_release.keycode = KEY_ENTER
+	version_enter_release.pressed = false
+	Input.parse_input_event(version_enter_release)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var whats_new_entries = _panel_entries(whats_new_panel)
+	check.call("enter version opens whats new focused", whats_new_panel.visible and whats_new_entries.size() == 11 and get_viewport().gui_get_focus_owner() == whats_new_entries[0] and last_spoken == "What's new in this update. Version 0.8.0 · Build 8.")
+	check.call("whats new heading entries close accessible", whats_new_panel.accessibility_name == "What's new in this update panel." and whats_new_box.get_node("Title").text == "What's new in this update" and _entry_text(whats_new_entries[-1]) == "Close what's new (Escape)." and whats_new_entries[0].accessibility_description.contains("What's new entry"))
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.0 · Build 8.")
+	# Space opens; Close button returns focus to link.
+	reset_lock.call()
+	Input.parse_input_event(make_key.call(KEY_SPACE))
+	var version_space_release = InputEventKey.new()
+	version_space_release.keycode = KEY_SPACE
+	version_space_release.pressed = false
+	Input.parse_input_event(version_space_release)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("space version opens whats new", whats_new_panel.visible and _focus_owner_valid(whats_new_panel))
+	reset_lock.call()
+	focus_text.call(whats_new_panel, "Close what's new (Escape).")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("close whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.0 · Build 8.")
+	# Mouse activation signal route opens same popup; H still only
+	# toggles help and Escape from help returns to What's new.
+	reset_lock.call()
+	version_link_button.pressed.emit()
+	check.call("mouse signal version opens whats new", whats_new_panel.visible and _focus_owner_valid(whats_new_panel))
+	_input(make_key.call(KEY_H))
+	check.call("H from whats new opens help only", help_panel.visible and not whats_new_panel.visible)
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape help returns whats new", whats_new_panel.visible and _focus_owner_valid(whats_new_panel))
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("escape whats new after help returns link", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button)
+	print("VERSIONLINK text=%s entries=%s owner=%s whats_new=%d" % [version_link_button.text, str(version_entry_names), owner_text.call(), version_info.whats_new_entries().size()])
+
+	# Audio repair: procedural streams have audible amplitude/length,
+	# players are in tree on unmuted Master, cues trigger playback,
+	# invalid sound volume sanitizes, explicit zero remains mute.
+	var audio_streams_ok = true
+	var audio_peak_min = 1.0
+	for audio_name in ["ui_move", "ui_select", "step_grass", "step_dirt", "scan", "gather", "beacon", "test_sound", "boiling_loop"]:
+		var audio_stream: AudioStreamWAV = audio.streams.get(audio_name)
+		if audio_stream == null or audio_stream.data.size() < 2000 or audio_stream.mix_rate != 22050 or audio_stream.format != AudioStreamWAV.FORMAT_16_BITS:
+			audio_streams_ok = false
+			continue
+		var audio_peak = 0
+		for audio_i in range(0, audio_stream.data.size(), 2):
+			audio_peak = maxi(audio_peak, absi(audio_stream.data.decode_s16(audio_i)))
+		audio_peak_min = minf(audio_peak_min, float(audio_peak) / 32767.0)
+		if audio_peak < 3000:
+			audio_streams_ok = false
+	check.call("audio streams length format amplitude", audio_streams_ok)
+	var audio_master = AudioServer.get_bus_index("Master")
+	check.call("audio master bus unmuted zero db", audio_master >= 0 and not AudioServer.is_bus_mute(audio_master) and absf(AudioServer.get_bus_volume_db(audio_master)) < 0.01)
+	var audio_players_ok = audio.players.size() == 10 and audio.boiling_player != null
+	for audio_player in audio.players:
+		if not audio_player.is_inside_tree() or audio_player.bus not in ["Effects", "Ping", "Music"] or audio_player.process_mode != Node.PROCESS_MODE_ALWAYS:
+			audio_players_ok = false
+	check.call("audio players in tree routed buses always", audio_players_ok)
+	host.universal_volume = 0.8
+	host.universal_enabled = true
+	host.effects_volume = 1.0
+	host.effects_enabled = true
+	_apply_settings()
+	var audio_play_before = audio.play_count
+	for audio_cue in ["ui_move", "ui_select", "step_grass", "scan", "gather", "beacon", "test_sound"]:
+		audio.play(audio_cue)
+	check.call("audio cues trigger players nonzero volume", audio.play_count == audio_play_before + 7 and audio.last_play_name == "test_sound" and audio.last_player != null and audio.last_player.stream == audio.streams["test_sound"] and audio.last_player.bus == "Effects" and not AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")))
+	print("AUDIO peak_min=%.3f play_count=%d last=%s player_playing=%s volume_db=%.2f bus=%s" % [audio_peak_min, audio.play_count, audio.last_play_name, str(audio.last_player.playing if audio.last_player else false), audio.volume_db, str(audio_master)])
+	show_panel(options_panel)
+	var test_sound_found = false
+	for options_entry in _panel_entries(options_panel):
+		if _entry_text(options_entry) == "Test sound.":
+			test_sound_found = true
+			_focus_entry(options_panel, options_entry, true)
+			reset_lock.call()
+			(options_entry as Button).pressed.emit()
+	check.call("options test sound keyboard entry plays", test_sound_found and audio.last_play_name == "test_sound" and last_spoken.contains("Universal 80 percent"))
+	host.universal_volume = NAN
+	_apply_settings()
+	check.call("audio invalid universal volume sanitizes audible", absf(host.universal_volume - 0.8) < 0.01 and not AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")))
+	host.universal_volume = 0.0
+	_apply_settings()
+	check.call("audio explicit zero universal mute preserved", host.universal_volume == 0.0 and AudioServer.is_bus_mute(AudioServer.get_bus_index("Effects")))
+	host.universal_volume = 0.8
+	_apply_settings()
+	# Buses, routing, toggles, music, persistence.
+	var audio_buses_ok = true
+	for bus_name in ["Music", "Ping", "Effects"]:
+		var bus_idx = AudioServer.get_bus_index(bus_name)
+		if bus_idx < 0 or AudioServer.get_bus_send(bus_idx) != "Master":
+			audio_buses_ok = false
+	check.call("audio buses music ping effects send master", audio_buses_ok)
+	audio.play("scan")
+	var ping_routed = audio.last_player.bus == "Ping"
+	audio.play("beacon")
+	ping_routed = ping_routed and audio.last_player.bus == "Ping"
+	audio.play("step_grass")
+	check.call("audio ping effects routing", ping_routed and audio.last_player.bus == "Effects" and audio.boiling_player.bus == "Effects")
+	check.call("audio music loop player", audio.music_player != null and audio.music_player.bus == "Music" and audio.music_player.stream == audio.streams["music_loop"] and audio.streams["music_loop"].loop_mode == AudioStreamWAV.LOOP_FORWARD)
+	host.music_enabled = false
+	host.ping_volume = 0.5
+	_apply_settings()
+	check.call("audio toggle mute and ping volume bus", AudioServer.is_bus_mute(AudioServer.get_bus_index("Music")) and absf(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Ping")) - linear_to_db(0.4)) < 0.01)
+	host.music_enabled = true
+	host.ping_volume = 0.8
+	_save_settings()
+	host.music_volume = 0.1
+	host.effects_enabled = false
+	_load_settings()
+	check.call("audio controls persist", absf(host.music_volume - 0.5) < 0.01 and host.effects_enabled and absf(host.universal_volume - 0.8) < 0.01)
+	_apply_settings()
+
+	# Repair: in-game Escape -> visible pause -> Options -> return ->
+	# resume, through real _input routing even immediately after a
+	# prior activation. Main-menu Options route still works.
+	in_game = true
+	hide_panels()
+	last_activation_msec = Time.get_ticks_msec()
+	activation_lock_until_msec = last_activation_msec + 180
+	_input(make_key.call(KEY_ESCAPE))
+	var repair_pause_labels: Array[String] = []
+	for repair_entry in _panel_entries(pause_panel):
+		repair_pause_labels.append(_entry_text(repair_entry))
+	check.call("repair escape gameplay opens visible pause options route", pause_panel.visible and pause_panel.is_visible_in_tree() and repair_pause_labels == ["Resume (Escape).", "Options.", "Save game.", "Save and exit to menu."] and owner_text.call() == "Resume (Escape)." and last_spoken == "Resume (Escape).")
+	reset_lock.call()
+	Input.parse_input_event(make_key.call(KEY_DOWN))
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("repair down pause reaches options speaks", owner_text.call() == "Options." and last_spoken == "Options.")
+	Input.parse_input_event(make_key.call(KEY_ENTER))
+	var repair_enter_release = InputEventKey.new()
+	repair_enter_release.keycode = KEY_ENTER
+	repair_enter_release.pressed = false
+	Input.parse_input_event(repair_enter_release)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("repair enter pause options opens in game", options_panel.visible and _focus_owner_valid(options_panel) and options_back_button.text == "Back to pause menu (Escape).")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("repair escape options returns pause options entry", pause_panel.visible and owner_text.call() == "Options.")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("repair escape pause resumes announcement visible", not any_panel_open() and announce_panel.visible)
+	in_game = false
+	reset_lock.call()
+	show_menu()
+	focus_text.call(menu_panel, "Options.")
+	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
+	check.call("repair main menu options still opens", options_panel.visible and options_back_button.text == "Back to main menu (Escape).")
+	_input(make_key.call(KEY_ESCAPE))
+	check.call("repair main options escape returns menu entry", menu_panel.visible and owner_text.call() == "Options.")
+	# Readability: every panel entry wraps within its scroll width at
+	# 80%, 100%, and 160% text; panels stay in viewport; announcement
+	# backing is hidden under non-main panels and HUD has backing.
+	var readability_ok = true
+	var readability_detail = ""
+	for repair_scale in [0.8, 1.0, 1.2, 1.4, 1.6]:
+		host.text_scale = repair_scale
+		_apply_settings()
+		_fit_all_panels()
+		await get_tree().process_frame
+		await get_tree().process_frame
+		var repair_viewport = get_viewport().get_visible_rect()
+		for repair_panel in all_panels():
+			show_panel(repair_panel)
+			await get_tree().process_frame
+			var repair_scroll = repair_panel.get_node_or_null("Center/Panel/Scroll") as ScrollContainer
+			if repair_panel == keybind_panel:
+				repair_scroll = repair_panel.get_node_or_null("Center/Panel/Scroll") as ScrollContainer
+			if repair_scroll == null or repair_scroll.horizontal_scroll_mode != ScrollContainer.SCROLL_MODE_DISABLED:
+				readability_ok = false
+				readability_detail += " scroll:%s" % repair_panel.name
+				continue
+			var repair_panel_rect = (repair_panel.get_node("Center/Panel") as Control).get_global_rect()
+			if repair_panel_rect.position.x < repair_viewport.position.x - 1.0 or repair_panel_rect.end.x > repair_viewport.end.x + 1.0 or repair_panel_rect.position.y < repair_viewport.position.y - 1.0 or repair_panel_rect.end.y > repair_viewport.end.y + 1.0:
+				readability_ok = false
+				readability_detail += " panelrect:%s:%s:%s" % [repair_panel.name, str(repair_panel_rect), str(repair_viewport)]
+			if repair_panel != menu_panel and announce_panel.visible:
+				readability_ok = false
+				readability_detail += " announce-overlap:%s" % repair_panel.name
+			var repair_scroll_rect = repair_scroll.get_global_rect()
+			if repair_scroll_rect.position.x < repair_viewport.position.x - 1.0 or repair_scroll_rect.end.x > repair_viewport.end.x + 1.0:
+				readability_ok = false
+				readability_detail += " scrollrect:%s:%s" % [repair_panel.name, str(repair_scroll_rect)]
+			if repair_panel == menu_panel:
+				var repair_version_rect = version_link_button.get_global_rect()
+				var repair_announce_rect = announce_panel.get_global_rect()
+				var repair_hud_rect = hud_panel.get_global_rect()
+				if repair_version_rect.position.x < repair_viewport.position.x - 1.0 or repair_version_rect.end.x > repair_viewport.end.x + 1.0 or repair_version_rect.end.y > repair_viewport.end.y + 1.0 or repair_version_rect.intersects(repair_announce_rect) or repair_panel_rect.intersects(repair_announce_rect):
+					readability_ok = false
+					readability_detail += " versionrect:%s:%s" % [str(repair_version_rect), str(repair_announce_rect)]
+				if repair_hud_rect.position.x < repair_viewport.position.x - 1.0 or repair_hud_rect.end.x > repair_viewport.end.x + 1.0 or repair_announce_rect.position.x < repair_viewport.position.x - 1.0 or repair_announce_rect.end.x > repair_viewport.end.x + 1.0 or repair_announce_rect.end.y > repair_viewport.end.y + 1.0:
+					readability_ok = false
+					readability_detail += " hudannouncerect:%s:%s" % [str(repair_hud_rect), str(repair_announce_rect)]
+			for repair_child in repair_panel.find_children("", "Control", true, false):
+				if _is_dying(repair_child):
+					continue
+				if repair_child is Button:
+					var repair_button = repair_child as Button
+					if repair_button.autowrap_mode == TextServer.AUTOWRAP_OFF or repair_button.custom_minimum_size.x > repair_scroll.size.x + 1.0:
+						readability_ok = false
+						readability_detail += " button:%s:%s" % [repair_panel.name, repair_button.text.left(24)]
+				elif repair_child is Label:
+					var repair_label = repair_child as Label
+					if repair_label.autowrap_mode == TextServer.AUTOWRAP_OFF or repair_label.custom_minimum_size.x > repair_scroll.size.x + 1.0:
+						readability_ok = false
+						readability_detail += " label:%s:%s" % [repair_panel.name, repair_label.text.left(24)]
+				elif repair_child is LineEdit or repair_child is HSlider or repair_child is RichTextLabel:
+					if (repair_child as Control).custom_minimum_size.x > repair_scroll.size.x + 1.0:
+						readability_ok = false
+						readability_detail += " field:%s" % repair_panel.name
+				if repair_child != version_link_button and (repair_child is Button or repair_child is Label or repair_child is LineEdit or repair_child is HSlider or repair_child is RichTextLabel) and repair_scroll.is_ancestor_of(repair_child):
+					var repair_child_rect = (repair_child as Control).get_global_rect()
+					if repair_child_rect.size.x > repair_scroll_rect.size.x + 2.0 or repair_child_rect.position.x < repair_scroll_rect.position.x - 2.0 or repair_child_rect.end.x > repair_scroll_rect.end.x + 2.0:
+						readability_ok = false
+						readability_detail += " runoff:%s:%s:%s" % [repair_panel.name, repair_child.name, str(repair_child_rect)]
+	host.text_scale = 1.0
+	_apply_settings()
+	_fit_all_panels()
+	if not readability_ok:
+		print("FAILDETAIL readability", readability_detail)
+	check.call("repair menu text wraps panels viewport text sizes", readability_ok)
+	var repair_max_text_ok = true
+	for repair_text_panel in [help_panel, whats_new_panel]:
+		for repair_text_entry in _panel_entries(repair_text_panel):
+			if _entry_text(repair_text_entry).length() > 130:
+				repair_max_text_ok = false
+				print("FAILDETAIL long text ", _entry_text(repair_text_entry).length(), " ", _entry_text(repair_text_entry))
+	check.call("repair help whatsnew entries shortened max 130", repair_max_text_ok)
+	check.call("repair hud announcement readable backing wrap", hud_panel != null and announce_panel != null and hud_panel.get_theme_stylebox("panel") != null and announce_panel.get_theme_stylebox("panel") != null and hud_label.autowrap_mode != TextServer.AUTOWRAP_OFF and announce_label.autowrap_mode != TextServer.AUTOWRAP_OFF)
+	show_panel(help_panel)
+	check.call("repair announcement hidden under help no overlap", not announce_panel.visible)
+	hide_panels()
+	check.call("repair announcement returns gameplay", announce_panel.visible)
+	print("READABILITY scales=0.8,1.0,1.2,1.4,1.6 detail=%s" % readability_detail)
+
+	# Updater self-install: embedded payload installs/updates the
+	# Win98 updater beside the exe, no manual extraction. Temp dirs.
+	var ui = host.updater_installer
+	var ui_base := ProjectSettings.globalize_path("user://updater_installer_test")
+	for ui_sub in ["missing", "outdated", "locked"]:
+		var ui_old := DirAccess.open(ui_base + "/" + ui_sub)
+		if ui_old:
+			for ui_f in ui_old.get_files():
+				DirAccess.remove_absolute(ui_base + "/" + ui_sub + "/" + ui_f)
+			DirAccess.remove_absolute(ui_base + "/" + ui_sub)
+	DirAccess.remove_absolute(ui_base + "/not_a_dir")
+	var ui_names := ["LakeSong-Updater.bat", "LakeSong-Updater.ps1", "LakeSong-Updater.vbs"]
+	var ui_payload_ok := true
+	for ui_n in ui_names:
+		if ui._sha256_hex(ui.payload_bytes(ui_n)) != ui.payload_sha256(ui_n):
+			ui_payload_ok = false
+	check.call("updater payload embedded hashes", ui_payload_ok)
+	var updater_ps1 = FileAccess.get_file_as_string("res://updater/LakeSong-Updater.ps1")
+	var prompt_index = updater_ps1.find("Resolve-GodotFilesPrompt\n            Announce-Accessible")
+	var invoke_index = updater_ps1.find("Invoke-Update", prompt_index)
+	check.call("updater godot prompt first checkbox backup staging failure", prompt_index >= 0 and invoke_index > prompt_index and updater_ps1.contains("Do not mention this again.") and updater_ps1.contains("lakesong-updater-settings.json") and updater_ps1.contains("LakeSong-Godot-backup-") and updater_ps1.contains("LakeSong-Godot-staging.tmp") and updater_ps1.contains("Existing LakeSong-Godot files were left untouched") and updater_ps1.contains("Godot 4.7.2 standard") and updater_ps1.contains("Escape/X counts as explicit Not now") and updater_ps1.contains("Checking files") and updater_ps1.contains("Repairing files") and updater_ps1.contains("Get-SourceIntegrityProblems") and updater_ps1.contains("including edits, will be backed up first") and updater_ps1.contains("Corrupt files were not launched"))
+	DirAccess.make_dir_recursive_absolute(ui_base + "/missing")
+	var ui_r1: Dictionary = ui.install_if_needed(ui_base + "/missing")
+	var ui_missing_ok: bool = ui_r1.ok and ui_r1.changed and ui_r1.installed.size() == 3
+	for ui_n in ui_names:
+		if ui._read_bytes(ui_base + "/missing/" + ui_n) != ui.payload_bytes(ui_n):
+			ui_missing_ok = false
+	check.call("updater install missing files", ui_missing_ok)
+	var ui_r2: Dictionary = ui.install_if_needed(ui_base + "/missing")
+	check.call("updater install current no-op", ui_r2.ok and not ui_r2.changed and ui_r2.current.size() == 3)
+	DirAccess.make_dir_recursive_absolute(ui_base + "/outdated")
+	for ui_n in ui_names:
+		ui._write_bytes(ui_base + "/outdated/" + ui_n, "old updater".to_utf8_buffer())
+	var ui_r3: Dictionary = ui.install_if_needed(ui_base + "/outdated")
+	var ui_backups := 0
+	var ui_dir := DirAccess.open(ui_base + "/outdated")
+	if ui_dir:
+		for ui_f in ui_dir.get_files():
+			if ".old-" in ui_f:
+				ui_backups += 1
+	var ui_outdated_ok: bool = ui_r3.ok and ui_r3.changed and ui_backups == 3
+	for ui_n in ui_names:
+		if ui._read_bytes(ui_base + "/outdated/" + ui_n) != ui.payload_bytes(ui_n):
+			ui_outdated_ok = false
+	check.call("updater install outdated with backups", ui_outdated_ok)
+	DirAccess.make_dir_recursive_absolute(ui_base + "/locked")
+	for ui_n in ui_names:
+		ui._write_bytes(ui_base + "/locked/" + ui_n, "old updater".to_utf8_buffer())
+	ui.simulate_locked = ui_names.duplicate()
+	var ui_r4: Dictionary = ui.install_if_needed(ui_base + "/locked")
+	ui.simulate_locked = []
+	var ui_locked_ok: bool = ui_r4.pending and not ui_r4.changed
+	for ui_n in ui_names:
+		if ui._read_bytes(ui_base + "/locked/" + ui_n) != "old updater".to_utf8_buffer():
+			ui_locked_ok = false
+		if ui._read_bytes(ui_base + "/locked/" + ui_n + ".new") != ui.payload_bytes(ui_n):
+			ui_locked_ok = false
+	check.call("updater install locked staged old untouched", ui_locked_ok)
+	ui._write_bytes(ui_base + "/not_a_dir", "x".to_utf8_buffer())
+	var ui_r5: Dictionary = ui.install_if_needed(ui_base + "/not_a_dir")
+	check.call("updater install failure reported", not ui_r5.ok and ui_r5.failed.size() == 3 and str(ui_r5.message).contains("game will continue"))
+	check.call("updater install log written", FileAccess.file_exists(ui_base + "/missing/lakesong-updater-install.log"))
 	# Restore device settings/profiles byte-for-byte.
 	if kb_settings_existed:
 		var rf = FileAccess.open(SETTINGS_PATH, FileAccess.WRITE)
@@ -1554,6 +2018,8 @@ func _run_leaktest() -> void:
 			show_panel(log_panel)
 			show_panel(help_panel)
 			show_panel(gps_panel)
+			_open_whats_new()
+			_close_whats_new()
 			hide_panels()
 			show_panel(join_panel)
 			cancel_join()
@@ -1670,14 +2136,6 @@ func _run_leaktest() -> void:
 
 
 func _take_shots() -> void:
-	var views = [
-		["menu", Vector3(-13, 6.5, 13), Vector3(2, 0.5, -2), true],
-		["clearing", Vector3(-8, 2.4, 6), Vector3(4, 0.8, -4), false],
-		["lake", Vector3(2.5, 2.2, 4.5), Vector3(11, 0.2, 11), false],
-		["forest", Vector3(-3, 2.4, -2), Vector3(-12, 1.6, -8), false],
-		["camp", Vector3(-1.5, 2.3, 5.5), CAMP + Vector3(0, 0.8, 0), false],
-	]
-	# Light the campfire with pot for the camp shot.
 	inv.add("dry_grass")
 	inv.add("firewood", 2)
 	inv.add("firestarter")
@@ -1688,21 +2146,38 @@ func _take_shots() -> void:
 	removed_ids["camp_pot"] = true
 	_refresh_interactable_visuals()
 	_build_campfire_visual()
-	for view in views:
-		if view[3]:
-			show_panel(menu_panel)
-		else:
-			hide_panels()
-		camera.position = view[1]
-		camera.look_at(view[2], Vector3.UP)
+	var shots = [
+		["menu", 1.0, "menu"], ["help", 1.0, "help"], ["pause", 1.0, "pause"],
+		["options_ingame", 1.0, "options"], ["help_160", 1.6, "help"],
+		["options_160", 1.6, "options"], ["pause_160", 1.6, "pause"], ["menu_160", 1.6, "menu"],
+		["clearing", 1.0, "game"], ["camp", 1.0, "game"],
+	]
+	for shot in shots:
+		host.text_scale = float(shot[1])
+		_apply_settings()
+		_fit_all_panels()
+		in_game = shot[2] != "menu"
+		camera.position = Vector3(-8, 2.4, 6)
+		camera.look_at(Vector3(4, 0.8, -4), Vector3.UP)
+		match shot[2]:
+			"menu":
+				show_panel(menu_panel)
+			"help":
+				_open_help(pause_panel if in_game else menu_panel)
+			"pause":
+				show_panel(pause_panel)
+			"options":
+				_open_options(pause_panel)
+			_:
+				hide_panels()
 		await get_tree().process_frame
 		await get_tree().process_frame
 		await RenderingServer.frame_post_draw
 		var img = get_viewport().get_texture().get_image()
-		var path = "res://screenshots/%s.png" % view[0]
+		var path = "res://screenshots/%s.png" % shot[0]
 		var err = img.save_png(path)
-		print("SHOT %s err=%d size=%s" % [view[0], err, str(img.get_size())])
+		print("SHOT %s err=%d size=%s panel=%s announce_visible=%s" % [shot[0], err, str(img.get_size()), str(_visible_panel().name if _visible_panel() else "none"), str(announce_panel.visible)])
+	host.text_scale = 1.0
+	_apply_settings()
 	print("SHOTS DONE")
 	_quit_clean(0)
-
-
