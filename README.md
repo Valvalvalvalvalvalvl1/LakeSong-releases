@@ -8,7 +8,7 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 222/222, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 244/244, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
   embedded PCK, 109,430,296 bytes, PE32+ x86-64 GUI executable, built with
@@ -256,7 +256,7 @@ between launches.
   in-person LAN joining. Space test version still lacks custom
   keybinds (parity gap).
 
-## v2026.12.14.6 (2026-12-14, updater GUI + game accessibility, prepared locally)
+## v2026.12.14.6 (2026-12-14, updater GUI + game accessibility)
 
 - Game accessibility update plus updater GUI. LakeSong.exe is new:
   109516336 bytes, SHA-256 31f9b8fe2add385a7e7d2521ab07ee7ab461ec75587de5e022a7ee85c23cd46a.
@@ -324,5 +324,54 @@ between launches.
 - Unverified until run on Windows with the partner: GUI window
   rendering, progress/cancel behavior, updater self-update
   swap, and NVDA/JAWS/Narrator screen-reader behavior.
+
+## v2026.12.14.7 (2026-12-14, updater updates itself)
+
+- The updater is one of the things that updates. LakeSong.exe now
+  carries the current Win98 updater embedded as exact bytes
+  (`scripts/systems/updater_payload.gd`, plain copies in
+  `updater_payload/`). On exported Windows startup, before the
+  main menu announcement completes, `UpdaterInstallerSystem`
+  (`scripts/systems/updater_installer_system.gd`, separate Godot
+  node) compares `LakeSong-Updater.bat`, `LakeSong-Updater.ps1`,
+  and `LakeSong-Updater.vbs` beside the executable with the
+  embedded payload and installs/updates any missing or different
+  file. No manual extraction is needed anymore: an old
+  pre-v2026.12.14.3 cmd updater only has to download the new
+  LakeSong.exe once; the game installs the Win98 updater on
+  launch, announces "Updater updated." once, and the next
+  double-click of `LakeSong-Updater.vbs` shows the small Win98
+  popup with no cmd window and no blue PowerShell progress bar.
+- Safety: new bytes are staged as `<name>.new`, read back and
+  SHA-256 verified, the old file is renamed to a dated
+  `<name>.old-<stamp>` backup, then the staged file is renamed
+  into place (never overwritten in place, so a still-running old
+  cmd/PowerShell keeps reading its own renamed file). If a file
+  is locked, the verified update stays staged, a hidden swap
+  helper retries after the old updater exits, and the next launch
+  retries as well. Failures are announced specifically, logged to
+  `lakesong-updater-install.log` beside the executable, leave the
+  old updater untouched where possible, and never stop the game.
+  Skipped in the editor and in headless/test modes.
+- Accessibility guidance remains Princeton OIT Write Accessible
+  Code: https://oit.princeton.edu/services/digital-accessibility/write-accessible-code
+  Palette: https://www.color-hex.com/color-palette/1054902
+  (#008689, #ffd700, #3fb0da, #dd6541, #8ec582 segmented green
+  loading blocks). No WCAG certification is claimed.
+- Test evidence: import exit 0, script checks exit 0, self-test
+  244 passed 0 failed (237 prior + 7 updater-installer checks:
+  embedded payload hashes, missing install, current no-op,
+  outdated install with backups, locked staged with old untouched,
+  failure reported, install log written), leak test exit 0 with
+  orphans 0 at every sample and flat rebuild-cycle counts,
+  localhost MP host/client PASS with shared test PIN, Windows
+  export exit 0 with exact updater payload bytes verified inside
+  LakeSong.exe. LakeSong.exe: 109596848 bytes, SHA-256
+  fd6cf34167bf902ae1b71203d5ddd5535c8865bedee2e2f4cce9b847289e8aea.
+  Full evidence: TEST_REPORT.md.
+- Unverified: Windows v7 launch and updater self-install beside
+  the real executable, Win98 popup after self-install,
+  AccessKit/NVDA/JAWS/Narrator behavior, built-in speech
+  audibility, partner playtest/blind playability, in-person LAN.
 
 <!-- Made in Godot with the sauce -->

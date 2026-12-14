@@ -998,3 +998,56 @@ Evidence:
   progress/cancel/self-update on Windows, partner playtest/blind
   playability, in-person LAN, space custom-keybind parity.
   Nothing committed/published; user design confirmation pending.
+
+
+## v2026.12.14.7 updater self-install (2026-12-14, prepared locally)
+
+Problem verified by user screenshots: old pre-v3 cmd updater
+downloaded and launched v2026.12.14.6, but the Win98 popup did not
+occur because that updater only downloads LakeSong.exe and cannot
+self-update. Fix: LakeSong.exe embeds the Win98 updater payload
+(exact bytes, scripts/systems/updater_payload.gd base64 constants
+plus updater_payload/*.txt copies, export include_filter
+updater_payload/*) and UpdaterInstallerSystem
+(scripts/systems/updater_installer_system.gd) installs/updates
+LakeSong-Updater.bat/.ps1/.vbs beside the executable on exported
+Windows startup. Staged .new + SHA-256 verify + dated .old backup
+rename swap; locked files stay staged with hidden swap helper
+retry and next-launch retry; failures announced specifically,
+logged to lakesong-updater-install.log, old updater untouched
+where possible, game continues. Skipped in editor/headless/tests.
+README Honest status stale 222 corrected to 244.
+
+Evidence:
+- Partner check before editing: latest commit
+  808b01e4ece2af4f10e78ab8cea9cd6d158e0520, no newer commits.
+- Backup verified: lakesong-pre-updater-selfinstall-2026-12-14.zip
+  1119423 bytes, 114 entries, testzip None, SHA-256
+  c3bfa20afc8d8ec216ff2254face04442e08b46911fa2ab5322ae41c00dbdc11.
+- Import exit 0; check-only exit 0 for main.gd,
+  updater_installer_system.gd, updater_payload.gd, test_runner.gd.
+- Self-test exit 0: SELFTEST RESULT: 244 passed, 0 failed
+  (237 prior + 7 updater-installer temp-dir checks), 0 SCRIPT
+  ERROR lines.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 at every sample.
+  Baseline objects=2582 nodes=541 static_mem=42425768; after
+  panel/menu/speech rebuild cycles objects flat 2844 nodes=605;
+  state rebuild cycles objects flat 2844 static_mem flat
+  53393778; gather/movement soak objects flat 2923 nodes=613;
+  final objects=2961 nodes=613 orphans=0 static_mem=54387614
+  video_mem=0. RSS unmeasurable in sandbox (rss_kb=-1, no
+  /proc/self/status VmRSS in headless run); no leak regression.
+- Localhost MP with shared LAKESONG_MP_PIN: host exit 0 MPTEST
+  HOST PASS, client exit 0 MPTEST CLIENT PASS. (Without PIN both
+  correctly fail PIN authentication/timeout.)
+- Windows export exit 0. LakeSong.exe 109596848 bytes, SHA-256
+  fd6cf34167bf902ae1b71203d5ddd5535c8865bedee2e2f4cce9b847289e8aea,
+  PE32+ x86-64 GUI. Export log stores updater_payload/*.txt and
+  compiled updater_installer_system/updater_payload scripts;
+  exact payload bytes of all three updater files verified present
+  inside LakeSong.exe.
+- Unverified: Windows v7 launch, updater self-install beside the
+  real F:\LakeSong executable while old cmd pause window is open,
+  Win98 popup on next vbs double-click, AccessKit/NVDA/JAWS/
+  Narrator, speech audibility, partner playtest, in-person LAN.
+  Prepared locally; parent publishes after tests.
