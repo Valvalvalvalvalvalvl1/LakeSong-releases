@@ -125,6 +125,9 @@ var gps_panel:
 var log_panel:
 	get: return host.log_panel
 	set(value): host.log_panel = value
+var whats_new_panel:
+	get: return host.whats_new_panel
+	set(value): host.whats_new_panel = value
 var last_spoken:
 	get: return host.last_spoken
 	set(value): host.last_spoken = value
@@ -206,6 +209,8 @@ func _open_help(...args: Array):
 	return host.menu_system.callv("_open_help", args)
 func close_help(...args: Array):
 	return host.menu_system.callv("close_help", args)
+func _close_whats_new(...args: Array):
+	return host.menu_system.callv("_close_whats_new", args)
 func _toggle_help(...args: Array):
 	return host.menu_system.callv("_toggle_help", args)
 func show_menu(...args: Array):
@@ -361,6 +366,13 @@ func handle_input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 			return
 		var panel = _visible_panel()
+		if panel == null and in_game and k == KEY_ESCAPE and not event.echo:
+			# Escape in gameplay opens pause directly in _input, not
+			# only via _unhandled_input/GUI routing, and is not subject
+			# to the rapid-activation lock. Pause contains Options.
+			show_panel(pause_panel)
+			get_viewport().set_input_as_handled()
+			return
 		if panel != null:
 			if not _focus_owner_valid(panel):
 				_focus_guard()
@@ -387,6 +399,8 @@ func handle_input(event: InputEvent) -> void:
 					_close_options()
 				elif panel == help_panel:
 					close_help()
+				elif panel == whats_new_panel:
+					_close_whats_new()
 				elif panel == menu_panel:
 					pass  # Main menu: Escape does nothing; focus remains.
 				elif in_game:
@@ -422,7 +436,7 @@ func handle_unhandled_input(event: InputEvent) -> void:
 			return
 		# Rapid chat/Escape right after a panel transition (Resume,
 		# Close, chat submit) must not immediately open chat/pause.
-		if k in [KEY_ESCAPE, KEY_ENTER, KEY_KP_ENTER, _bound_key("chat")] and Time.get_ticks_msec() - last_activation_msec < ACTIVATION_LOCK_MSEC:
+		if k in [KEY_ENTER, KEY_KP_ENTER, _bound_key("chat")] and Time.get_ticks_msec() - last_activation_msec < ACTIVATION_LOCK_MSEC:
 			return
 		if k == KEY_ESCAPE:
 			show_panel(pause_panel)
