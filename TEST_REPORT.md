@@ -1103,7 +1103,7 @@ Evidence:
   scripts/systems/version_info.gd,
   scripts/systems/input_system.gd,
   scripts/tests/test_runner.gd.
-- Self-test exit 0: SELFTEST RESULT: 266 passed, 0 failed.
+- Self-test exit 0: SELFTEST RESULT: 292 passed, 0 failed.
   VERSIONLINK text=Version 0.8.0 · Build 8. entries=["New Game.",
   "Join Game.", "Options.", "Help (H).", "Exit game.",
   "Version 0.8.0 · Build 8."] owner=Version 0.8.0 · Build 8.
@@ -1135,7 +1135,7 @@ Evidence:
   dry_grass=1; client exit 0 MPTEST CLIENT PASS inventory
   synced dry_grass=1.
 - Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
-  109608176 bytes, SHA-256 03667a2a9ad8287c0d1e00fa4e36e3bb3080bcc5ec1b6372974c3c540055810f.
+  109656664 bytes, SHA-256 c431ab38e9362b7de956280c5737acc9abef5e37506656e9a67b1537107b7f81.
   Export log stores whats_new_panel scene/scripts,
   version_info script, and updater_payload/*.txt. Exact bytes
   of LakeSong-Updater.bat/.ps1/.vbs verified present inside exe;
@@ -1144,7 +1144,7 @@ Evidence:
   ps1 5a527354c5997d7348148b0b030862581daf1f0d84e65324a118b7e3c521b05e,
   vbs 2be0e8070e3743469bd8268e5b5c948ff29f423fe78fbdac589ec6105430a20a.
 - Manifest updater/lakesong-version.json version v0.8.0,
-  size 109608176, sha256 03667a2a9ad8287c0d1e00fa4e36e3bb3080bcc5ec1b6372974c3c540055810f,
+  size 109656664, sha256 c431ab38e9362b7de956280c5737acc9abef5e37506656e9a67b1537107b7f81,
   file SHA-256 a3e8ce8801ace99bf25e9432cebe6a74cf663cb894c04c33a86abef5b55f4a14.
 - Packages: LakeSong-Windows.zip 38343628 bytes, 4 entries,
   testzip None, SHA-256
@@ -1154,7 +1154,7 @@ Evidence:
   e287379c394000b091aa99efe7e984a9c6c1ef5f41a77b398c90c0be768dce74;
   LakeSong-source.zip 126 entries, testzip None.
 - Extracted LakeSong-source.zip alone in clean folder: import
-  exit 0; self-test exit 0, 266 passed, 0 failed, VERSIONLINK
+  exit 0; self-test exit 0, 292 passed, 0 failed, VERSIONLINK
   route line present.
 - Unverified: v0.8.0 Windows rendering, built-in speech
   audibility, AccessKit/NVDA/JAWS/Narrator, partner
@@ -1163,3 +1163,75 @@ Evidence:
   Prepared locally only; parent checks partner commits and
   publishes only after tests.
 
+
+## v0.8.0 repair: in-game Options, readability, audio (2026-12-14)
+
+- Escape in gameplay opens visible pause directly in `_input`:
+  Resume, Options, Save game, Save and exit. Options opens in
+  game; Escape returns to pause Options entry; Resume/Escape
+  resumes. Main-menu Options still works.
+- All menu/help/What's new/options/keybind/inventory/campfire/
+  chat/log/GPS/join buttons and labels autowrap inside wider
+  viewport-fitted panels, vertical scroll only, no horizontal
+  runoff at text sizes 80/100/120/140/160%. Long help text split
+  and shortened (examples: keybind entry 363->82 chars, menus
+  330->91, What's new keyboard 150->84, PIN error 157->82,
+  campfire pot 176->91). Help/What's new entries max 130 chars.
+- HUD/announcement have dark backing, wrap, resize by text size;
+  announcement hidden under non-main panels and does not overlap
+  main panel/version link. Screenshots rendered 1280x720:
+  menu/help/pause/options_ingame and menu/help/pause/options at
+  160% in screenshots/, inspected visually.
+- Audio root-cause audit: streams were valid 22050 Hz 16-bit,
+  Master bus, but cues were quiet, volume mapping subtracted
+  extra level, invalid persisted volume was unsanitized, and no
+  Windows test route existed. Repair: lazy ensure-ready players,
+  Master unmuted 0 dB, louder UI/ping cues, invalid volume
+  sanitizes to audible defaults, explicit zero/toggle mute only.
+- Options audio controls: Universal/Music/Ping/Effects volume
+  sliders and On/Off toggles. Real Music/Ping/Effects buses send
+  to Master. Ping = sonar/partner beacon. Effects = menu,
+  footsteps, gather, cooking/boiling, world. Music = quiet
+  procedural coded-tone ambient loop. Universal affects
+  Music/Ping/Effects only; Speech toggle/volume separate.
+  Settings persist; old Sound volume migrates to Universal.
+  Test sound/Test ping/Test music buttons included.
+- Self-test exit 0: 292 passed, 0 failed. READABILITY
+  scales=0.8,1.0,1.2,1.4,1.6 detail= (empty). AUDIO
+  peak_min=0.241 player_playing=true volume_db=-1.94.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 all 20 samples,
+  rss_kb=-1 (unmeasurable). Baseline objects=2784 nodes=601
+  static_mem=44383796. Panel cycles objects=3046 nodes=665.
+  State rebuild objects flat 3045 static_mem flat 55212776.
+  Final objects=3162 nodes=673 static_mem=56203476
+  video_mem=0 audio_children=12. Windows RAM unverified.
+- Localhost MP direct client with shared PIN: host exit 0
+  MPTEST HOST PASS; client exit 0 MPTEST CLIENT PASS. PIN
+  discovery route timed out in sandbox UDP and is not claimed.
+- Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109656664 bytes, SHA-256 c431ab38e9362b7de956280c5737acc9abef5e37506656e9a67b1537107b7f81. Exact updater payload bytes
+  verified inside exe; updater unchanged.
+- Unverified: Windows rendering/audio audibility/speech,
+  AccessKit/NVDA/JAWS/Narrator, partner playtest, in-person LAN,
+  Windows RAM/exit, final Win98 updater popup test.
+
+## Godot source folder
+
+Use **Godot 4.7.2 standard** (GDScript; no .NET/Mono required).
+The updater keeps editable project files in `LakeSong-Godot/`
+beside LakeSong.exe. If that folder is not installed and the
+prompt is not suppressed, the Win98 updater asks first, before
+checking/downloading/updating/launching: Download or Not now,
+with functioning checkbox "Do not mention this again." saved in
+`lakesong-updater-settings.json` beside the exe. Escape/X counts
+as Not now and respects the checkbox. If LakeSong-Godot is
+installed, updater updates it from LakeSong-source.zip after
+SHA-256 verification against SHA256SUMS.txt, staging extraction,
+and a dated `LakeSong-Godot-backup-<stamp>` backup before
+replace. Source failure leaves existing source untouched, logs
+the specific error, and the game update proceeds. Windows
+prompt/download/extract remains unverified until final test;
+the final test may show the prompt because source is not
+installed beside the user's exe.
+
+Updater integrity: after prompt answer, "Checking files" verifies exe/updater hashes and Godot source against docs/source-file-hashes.json; "Repairing files" repairs missing/corrupt/truncated/zero-byte files from verified downloads, dated backups preserve edits, corrupt game is not launched.

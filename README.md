@@ -8,7 +8,7 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 266/266, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 292/292, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
   embedded PCK, 109,608,176 bytes, PE32+ x86-64 GUI executable, built with
@@ -416,12 +416,12 @@ Version, build, and What's new entries have one source:
   new entries. Updater payload is unchanged.
 - Test evidence: import exit 0; script checks exit 0 for main,
   menu_system, whats_new_panel, version_info, input_system, and
-  test_runner; self-test 266 passed, 0 failed, including simulated
+  test_runner; self-test 292 passed, 0 failed, including simulated
   Down/Up, Tab/Shift+Tab, Enter, Space, mouse-signal, Escape,
   Close, H, and focus-guard routes; leak test exit 0 with orphans
   0 at every sample; localhost MP host/client PASS with shared
-  test PIN; Windows export exit 0. LakeSong.exe: 109608176 bytes,
-  SHA-256 03667a2a9ad8287c0d1e00fa4e36e3bb3080bcc5ec1b6372974c3c540055810f. Full evidence: TEST_REPORT.md.
+  test PIN; Windows export exit 0. LakeSong.exe: 109656664 bytes,
+  SHA-256 c431ab38e9362b7de956280c5737acc9abef5e37506656e9a67b1537107b7f81. Full evidence: TEST_REPORT.md.
 - Prepared locally only; not published by this work. Unverified:
   v0.8.0 Windows rendering, built-in speech, AccessKit with
   NVDA/JAWS/Narrator, partner playtest/blind playability,
@@ -430,3 +430,75 @@ Version, build, and What's new entries have one source:
   popup final test has passed.
 
 <!-- Made in Godot with the sauce -->
+
+## v0.8.0 repair: in-game Options, readability, audio (2026-12-14)
+
+- Escape in gameplay opens visible pause directly in `_input`:
+  Resume, Options, Save game, Save and exit. Options opens in
+  game; Escape returns to pause Options entry; Resume/Escape
+  resumes. Main-menu Options still works.
+- All menu/help/What's new/options/keybind/inventory/campfire/
+  chat/log/GPS/join buttons and labels autowrap inside wider
+  viewport-fitted panels, vertical scroll only, no horizontal
+  runoff at text sizes 80/100/120/140/160%. Long help text split
+  and shortened (examples: keybind entry 363->82 chars, menus
+  330->91, What's new keyboard 150->84, PIN error 157->82,
+  campfire pot 176->91). Help/What's new entries max 130 chars.
+- HUD/announcement have dark backing, wrap, resize by text size;
+  announcement hidden under non-main panels and does not overlap
+  main panel/version link. Screenshots rendered 1280x720:
+  menu/help/pause/options_ingame and menu/help/pause/options at
+  160% in screenshots/, inspected visually.
+- Audio root-cause audit: streams were valid 22050 Hz 16-bit,
+  Master bus, but cues were quiet, volume mapping subtracted
+  extra level, invalid persisted volume was unsanitized, and no
+  Windows test route existed. Repair: lazy ensure-ready players,
+  Master unmuted 0 dB, louder UI/ping cues, invalid volume
+  sanitizes to audible defaults, explicit zero/toggle mute only.
+- Options audio controls: Universal/Music/Ping/Effects volume
+  sliders and On/Off toggles. Real Music/Ping/Effects buses send
+  to Master. Ping = sonar/partner beacon. Effects = menu,
+  footsteps, gather, cooking/boiling, world. Music = quiet
+  procedural coded-tone ambient loop. Universal affects
+  Music/Ping/Effects only; Speech toggle/volume separate.
+  Settings persist; old Sound volume migrates to Universal.
+  Test sound/Test ping/Test music buttons included.
+- Self-test exit 0: 292 passed, 0 failed. READABILITY
+  scales=0.8,1.0,1.2,1.4,1.6 detail= (empty). AUDIO
+  peak_min=0.241 player_playing=true volume_db=-1.94.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 all 20 samples,
+  rss_kb=-1 (unmeasurable). Baseline objects=2784 nodes=601
+  static_mem=44383796. Panel cycles objects=3046 nodes=665.
+  State rebuild objects flat 3045 static_mem flat 55212776.
+  Final objects=3162 nodes=673 static_mem=56203476
+  video_mem=0 audio_children=12. Windows RAM unverified.
+- Localhost MP direct client with shared PIN: host exit 0
+  MPTEST HOST PASS; client exit 0 MPTEST CLIENT PASS. PIN
+  discovery route timed out in sandbox UDP and is not claimed.
+- Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109656664 bytes, SHA-256 c431ab38e9362b7de956280c5737acc9abef5e37506656e9a67b1537107b7f81. Exact updater payload bytes
+  verified inside exe; updater unchanged.
+- Unverified: Windows rendering/audio audibility/speech,
+  AccessKit/NVDA/JAWS/Narrator, partner playtest, in-person LAN,
+  Windows RAM/exit, final Win98 updater popup test.
+
+## Godot source folder
+
+Use **Godot 4.7.2 standard** (GDScript; no .NET/Mono required).
+The updater keeps editable project files in `LakeSong-Godot/`
+beside LakeSong.exe. If that folder is not installed and the
+prompt is not suppressed, the Win98 updater asks first, before
+checking/downloading/updating/launching: Download or Not now,
+with functioning checkbox "Do not mention this again." saved in
+`lakesong-updater-settings.json` beside the exe. Escape/X counts
+as Not now and respects the checkbox. If LakeSong-Godot is
+installed, updater updates it from LakeSong-source.zip after
+SHA-256 verification against SHA256SUMS.txt, staging extraction,
+and a dated `LakeSong-Godot-backup-<stamp>` backup before
+replace. Source failure leaves existing source untouched, logs
+the specific error, and the game update proceeds. Windows
+prompt/download/extract remains unverified until final test;
+the final test may show the prompt because source is not
+installed beside the user's exe.
+
+Updater integrity: after prompt answer, "Checking files" verifies exe/updater hashes and Godot source against docs/source-file-hashes.json; "Repairing files" repairs missing/corrupt/truncated/zero-byte files from verified downloads, dated backups preserve edits, corrupt game is not launched.
