@@ -1235,3 +1235,71 @@ the final test may show the prompt because source is not
 installed beside the user's exe.
 
 Updater integrity: after prompt answer, "Checking files" verifies exe/updater hashes and Godot source against docs/source-file-hashes.json; "Repairing files" repairs missing/corrupt/truncated/zero-byte files from verified downloads, dated backups preserve edits, corrupt game is not launched.
+
+
+## v0.8.1 updater download stall repair (2026-12-14, Build 9, local only)
+
+- Input evidence: video of old v2026.12.14.7 Win98 updater
+  checking self-update, staging `.new` files, finding v0.8.0,
+  then Downloading 0% / 0.0 of 104.6 MB with temporary exe at
+  0 bytes for about 90 seconds. No Godot prompt appeared because
+  the running script was the old `.ps1`; prompt-first code was in
+  the staged new `.ps1` only.
+- Root cause in code: `Download-File` waited on HttpClient tasks
+  with a 30-minute whole-client timeout and no no-byte deadline;
+  progress detail changed only on whole-percent changes; the file
+  stream was not flushed during the copy. A stalled header/body
+  read could therefore sit at 0% / 0 bytes indefinitely.
+- Repair: 30-second stall deadline for headers and each body
+  read, reset only by received bytes; cancellation token/request
+  abort on stall or user cancel; up to 3 attempts with clear
+  retry status and 2s/5s cancel-responsive delays; HttpClient
+  handler follows redirects (max 10), TLS 1.2, User-Agent
+  `LakeSong-Updater`, identity encoding, no-cache, infinite
+  whole-client timeout replaced by stall deadlines; third attempt
+  HttpWebRequest fallback with same streaming behavior; no
+  PowerShell web cmdlet/blue progress bar.
+- File/progress: share-read FileStream, Flush after every chunk,
+  Flush(true) at completion, progress every 250 ms showing bytes,
+  MB, one-decimal percent below 1%, elapsed seconds, and attempt;
+  sparse accessible milestones preserved. Cancel checked every
+  25 ms while waiting; partial file deleted on cancel/failure.
+  Expected/total size validated. Prompt-first Godot prompt,
+  checkbox, LakeSong-Godot source update/backup, and integrity
+  check/repair preserved.
+- Static tests exit 0: STATIC RESULT: 25 passed, 0 failed
+  (stall, attempts, deadlines, abort, retry status, fallback,
+  cancel, flush, share-read, byte progress, redirects, TLS,
+  User-Agent, dispose, no blue progress, integrity, prompt order,
+  checkbox, exact payloads).
+- Godot import exit 0. Script checks exit 0 for version_info.gd,
+  updater_payload.gd, test_runner.gd, and main.gd.
+- Self-test exit 0: SELFTEST RESULT: 292 passed, 0 failed.
+  VERSIONLINK text=Version 0.8.1 · Build 9. whats_new=4.
+  READABILITY scales=0.8,1.0,1.2,1.4,1.6 detail=.
+  AUDIO peak_min=0.241 player_playing=true volume_db=-1.94.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 at all 20 samples,
+  rss_kb=-1 every sample (RSS unmeasurable in sandbox). Baseline
+  objects=2768 nodes=597 static_mem=44750908. Panel cycles
+  objects flat 3030 nodes=661. State rebuild objects flat 3029
+  static_mem flat 55587880. Final objects=3146 nodes=669
+  static_mem=56578652 video_mem=0 audio_children=12.
+- Localhost multiplayer direct with shared PIN: host exit 0
+  MPTEST HOST PASS chat and gather received dry_grass=1; client
+  exit 0 MPTEST CLIENT PASS inventory synced dry_grass=1;
+  present_pin ok=true.
+- Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109672232 bytes, SHA-256 70cbd74e81c5e63b1767cf850b53f62cd022cdad18b5588b5cc40254e4663bcb. Exact
+  LakeSong-Updater.bat/.ps1/.vbs payload bytes verified inside
+  the exported exe.
+- Prepared locally only; not published. Unverified: Windows
+  execution of new updater against GitHub, real stall/retry on
+  user network, Godot prompt, source download/extract, integrity
+  repair, audio/speech, AccessKit/NVDA/JAWS/Narrator, partner
+  playtest/blind playability, in-person LAN, Windows RAM/exit.
+- Extracted LakeSong-source.zip alone in a clean folder: source
+  hash list verified 140/140, import exit 0, self-test exit 0
+  with 292 passed, 0 failed. SHA256SUMS verified 8/8. Packages
+  contain LakeSong.exe plus updater .bat/.ps1/.vbs in Windows
+  zip (4 entries), updater zip (3 entries), and source zip
+  (142 entries), all testzip None.
