@@ -213,7 +213,7 @@ between launches.
   in-person LAN joining. Space test version does not yet have
   custom keybinds (parity gap).
 
-## v2026.12.14.5 (2026-12-14, prepared locally, not yet published)
+## v2026.12.14.5 (2026-12-14)
 
 - Careful monolith refactor, no behavior/feature changes. The
   4,545-line `scripts/main.gd` is now a 425-line coordinator (shared
@@ -255,5 +255,74 @@ between launches.
   keybind capture on Windows, partner playtest/blind playability,
   in-person LAN joining. Space test version still lacks custom
   keybinds (parity gap).
+
+## v2026.12.14.6 (2026-12-14, updater GUI + game accessibility, prepared locally)
+
+- Game accessibility update plus updater GUI. LakeSong.exe is new:
+  109516336 bytes, SHA-256 31f9b8fe2add385a7e7d2521ab07ee7ab461ec75587de5e022a7ee85c23cd46a.
+- Princeton OIT Write Accessible Code points applied to the game
+  as well as the updater:
+  https://oit.princeton.edu/services/digital-accessibility/write-accessible-code
+  Native Godot controls only; AccessKit name/description on every
+  panel heading, button, slider (name and value), text field
+  (label and instructions), toggle (state), keybind entry
+  (action and key), inventory/crafting have/need counts, and
+  campfire state; built-in speech speaks only the selected item
+  and player-triggered readouts, never all screen text; slider
+  focus and adjustment speak name and value; logical Tab order
+  contained in each panel, bright visible focus outline, Escape
+  returns focus to the previous panel entry, help returns to the
+  prior entry; specific form errors state what failed, what to
+  do, and that nothing changed; Options Text size slider
+  (80-160 percent, persisted) scales UI text while panels scroll
+  instead of clipping; Speech On/Off, stop-current-speech key,
+  and Camera motion controls pause/stop speech and motion. No
+  WCAG certification is claimed; NVDA/JAWS/Narrator and partner
+  testing on Windows remain unverified.
+- No cmd/PowerShell console window: double-click
+  `LakeSong-Updater.vbs` (preferred launcher) and a Win98 popup
+  loading window (520x300 centered, never fullscreen, maximum
+  size capped; palette https://www.color-hex.com/color-palette/1054902
+  #008689 teal, #ffd700 gold, #3fb0da sky, #dd6541 orange error
+  accent, #8ec582 segmented green loading blocks on a sunken white
+  track, teal-to-sky title gradient, kept light gray #C0C0C0
+  body/status/detail areas and gray raised Cancel/title
+  buttons, black Tahoma text; gold/orange accents only) shows "Checking for Updates",
+  "Downloading Updates", "Updating to the most recent version",
+  then "Launching LakeSong", with a segmented progress bar (marquee while
+  checking/updating; percent and MB downloaded/total while
+  downloading) and a "Cancel." button. Errors show an
+  "Update failed" window with a "Close." button and log path;
+  cancellation or failure leaves the current LakeSong.exe
+  untouched. No "Press any key" pause.
+- `LakeSong-Updater.bat` is retained for compatibility and starts
+  the same window hidden-console; a brief cmd flash is inherent
+  to .bat files. `-CheckOnly`/`-Console` still print text.
+- LakeSong-Windows.zip contains LakeSong.exe,
+  LakeSong-Updater.bat, LakeSong-Updater.ps1, and
+  LakeSong-Updater.vbs in one folder level.
+- Updater self-update now stages .bat/.ps1/.vbs and a hidden
+  helper swaps them in after the updater exits. One-time manual
+  step: updater versions before v2026.12.14.3 cannot self-update,
+  so extract LakeSong-Updater.bat, LakeSong-Updater.ps1, and
+  LakeSong-Updater.vbs from this release over the old updater
+  files once, then run LakeSong-Updater.vbs; from then on the
+  updater keeps itself current automatically.
+- Blind accessibility, following Princeton OIT Write Accessible
+  Code (https://oit.princeton.edu/services/digital-accessibility/write-accessible-code):
+  native WinForms controls only (Form, Label, ProgressBar,
+  Button), so screen readers get name, role, and value; status
+  transitions announced once and download progress only at
+  0/25/50/75/100 percent milestones, without stealing focus or
+  reading all screen text repeatedly; keyboard operation with
+  Tab/Shift+Tab, Enter/Space, Escape to cancel or close,
+  Alt+C cancel, Alt+L close, visible focus, initial focus on
+  Cancel and focus moved to Close on error/cancel; specific
+  error text with log path; resizable DPI-autoscaling window
+  with wrapping text for Windows text scaling. No WCAG
+  certification is claimed.
+- Unverified until run on Windows with the partner: GUI window
+  rendering, progress/cancel behavior, updater self-update
+  swap, and NVDA/JAWS/Narrator screen-reader behavior.
 
 <!-- Made in Godot with the sauce -->

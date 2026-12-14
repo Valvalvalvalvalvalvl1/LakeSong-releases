@@ -858,3 +858,143 @@ Final verification (Godot 4.7.2 standard, Linux):
 
 Unverified: Windows .exe run/speech/key capture, partner playtest,
 in-person LAN joining, space-version keybind parity.
+
+## v2026.12.14.6 updater GUI (2026-12-14, prepared locally, not published)
+
+Updater-only; LakeSong.exe unchanged from v2026.12.14.5
+(109508096 bytes, SHA-256
+145161a40b0d7ba96520186648442704970377895c90ee19a00820b8a4247427).
+Manifest bumped to v2026.12.14.6 with same size/hash.
+- LakeSong-Updater.vbs (preferred, no cmd/console window) and
+  LakeSong-Updater.bat (compatibility, hidden-console start,
+  brief cmd flash inherent) launch a dark green WinForms
+  "LakeSong Updater" window: Checking for Updates /
+  Downloading Updates / Updating to the most recent version /
+  Launching LakeSong, marquee progress while checking/updating,
+  determinate percent + MB while downloading (HttpClient stream,
+  TLS 1.2, redirects followed), Cancel. button, error window
+  with Close. button and log path, no "Press any key".
+  AccessibleName/Description on form, labels, progress, buttons;
+  status/detail are text, not color alone.
+- Blind-accessibility hardening, guidance Princeton OIT Write
+  Accessible Code
+  (https://oit.princeton.edu/services/digital-accessibility/write-accessible-code):
+  native ProgressBar replaces custom-drawn progress panels;
+  name/role/value on status, version, progress (percent + MB),
+  detail, Cancel/Close; status transitions announced once via
+  UI Automation notification when available (accessible
+  name/description fallback), download milestones only at
+  0/25/50/75/100 percent, progress never steals focus;
+  Alt+C/Alt+L access keys, Escape cancel/close, logical Tab
+  order, initial focus Cancel, error/cancel focus Close with
+  specific error text and log path; cancel-disabled state
+  explained in status and button description; resizable
+  DPI-autoscaling window, wrapping detail text, high-contrast
+  text. No WCAG certification claimed. NVDA/JAWS/Narrator
+  Windows testing with the partner still required.
+- Preserved: manifest fetch, SHA compare, download only if
+  differs, SHA-256 verify before dated backup and replace,
+  launch with lakesong-launch.log / lakesong-launch-error.log,
+  cancel/failure removes partial download and leaves current
+  exe untouched.
+- Self-update stages .bat/.ps1/.vbs as .new after content
+  checks; hidden helper waits for updater PID exit, then swaps.
+  Staging failure leaves current updater untouched, game update
+  proceeds. One-time manual extraction of .bat/.ps1/.vbs still
+  required for pre-v2026.12.14.3 installed updaters.
+- Evidence: static checks 53 passed 0 failed after blind-
+  accessibility hardening (native controls, name/role/value,
+  milestone announcements, access keys, focus management,
+  DPI/resizable, status strings, HttpClient progress math,
+  hash-backup-replace order, cancel cleanup, self-update
+  staging/helper, hidden launchers, CRLF/BOM, manifest/exe
+  hash). No pwsh/powershell in sandbox, so PowerShell syntax
+  parse and Windows screen-reader execution could not be run;
+  rigorous static checks only.
+- Game untouched: Godot self-test exit 0, SELFTEST RESULT:
+  225 passed, 0 failed, 0 SCRIPT ERROR lines; leak test exit 0,
+  LEAKTEST DONE, final orphans=0 nodes=609.
+- Unverified: Windows GUI rendering/progress/cancel,
+  NVDA/JAWS/Narrator screen-reader behavior, updater
+  self-update swap on Windows, partner playtest, in-person LAN,
+  space custom-keybind parity. User confirmation gate: preview
+  screenshot shown before committing; nothing uploaded.
+
+## v2026.12.14.6 game Princeton accessibility + Win98 updater (2026-12-14, prepared locally, not published)
+
+Guidance: Princeton OIT Write Accessible Code
+(https://oit.princeton.edu/services/digital-accessibility/write-accessible-code)
+applied to the game as well as the updater. Release-notes draft:
+docs/release-notes-v2026.12.14.6.md includes the link. No WCAG
+certification claimed.
+
+Game audit findings fixed (previously compliant: native Godot
+controls, accessibility_support=1, panel titles, selected-item
+speech only, focus guard/return, Escape/H scope, specific join
+errors, speech stop/on-off, camera motion toggle, scrolling
+panels):
+- AccessKit accessibility_name/description were unset everywhere.
+  Now set on panel headings/landmarks, scroll regions, every
+  button (name synced with dynamic text), sliders (name + value
+  + adjustment instructions), text fields (label + instructions
+  + current value spoken on focus), speech toggle state, HUD,
+  announcement label (live polite), join status (live polite),
+  chat log. Inventory have/need, campfire state, help entries,
+  and keybind action/key ride on button names.
+- Slider focus spoke name only; now name + value, and adjustment
+  speaks name + new value. Percent formatting for speech/sound
+  volume and text size.
+- No explicit visible focus style or Tab chain; now bright
+  3px focus outline on buttons and a logical focus_next/previous
+  chain contained in each panel, synced on show/rebuild.
+- No text size setting; now persisted Options Text size slider
+  80-160 percent scaling UI content, panels scroll not clip.
+- PIN/address/profile errors now state what failed, what to do,
+  and that nothing changed. Help gained an accessibility entry.
+
+Updater Win98 restyle: 520x300 centered, never fullscreen,
+maximum 760x520 cap, palette
+https://www.color-hex.com/color-palette/1054902 (#008689 teal,
+#ffd700 gold, #3fb0da sky, #dd6541 orange error accent,
+#8ec582 segmented green loading blocks on sunken white
+track), teal-to-sky title gradient, kept light gray #C0C0C0
+body/status/detail and gray raised Cancel/Close/title
+buttons, black Tahoma text, white/black/gray bevels.
+Native ProgressBar name/role/value, milestone announcements,
+Alt+C/Alt+L, Escape, focus management, DPI autoscale retained.
+Custom title strip is decorative paint; minimize/maximize/close
+are native Buttons with accessible names; maximize toggles to
+the capped size, never fullscreen.
+
+Evidence:
+- Partner check before editing: latest commit still
+  80a8e24eb7871a6f7a0c67a7c37f077149be6e52, no partner commits.
+- Backups verified: lakesong-pre-princeton-game-accessibility-
+  2026-12-14.zip and lakesong-pre-updater-win98-2026-12-14.zip
+  in backups/, plus final backup below.
+- Import exit 0; check-only exit 0 for main, menu_system,
+  menu_panel, keybind_settings_panel, speech_system,
+  network_system, keybind_settings, test_runner.
+- Self-test exit 0: SELFTEST RESULT: 237 passed, 0 failed
+  (225 prior + 12 Princeton checks: AccessKit enabled, panel
+  headings, every focusable name/role/value, visible focus +
+  Tab chain, form labels/instructions, live regions, text size
+  slider present/focus speech/UI scaling, PIN/profile specific
+  errors, help accessibility entry). 0 SCRIPT ERROR lines.
+- Leak test exit 0: LEAKTEST DONE, final orphans=0, nodes=612.
+- Localhost MP with shared LAKESONG_MP_PIN: host exit 0 MPTEST
+  HOST PASS, client exit 0 MPTEST CLIENT PASS.
+- Updater static checks 29 passed 0 failed (palette, 520x300,
+  max cap, not maximized, centered, green Blocks, white track,
+  gradient, gold buttons, Tahoma, native progress, accessible
+  names/descriptions, Alt+C/Alt+L, milestones, error accent,
+  DPI, BOM/CRLF, brace/paren balance, statuses).
+- Windows export exit 0. New LakeSong.exe 109516336 bytes,
+  SHA-256 31f9b8fe2add385a7e7d2521ab07ee7ab461ec75587de5e022a7ee85c23cd46a,
+  PE32+ x86-64 GUI. Manifest v2026.12.14.6 matching size/hash.
+  Packages rebuilt, zips testzip None, SHA256SUMS 8/8 verified.
+- Unverified: Windows exe run, AccessKit/NVDA/JAWS/Narrator
+  behavior, built-in speech audibility, Win98 updater rendering/
+  progress/cancel/self-update on Windows, partner playtest/blind
+  playability, in-person LAN, space custom-keybind parity.
+  Nothing committed/published; user design confirmation pending.
