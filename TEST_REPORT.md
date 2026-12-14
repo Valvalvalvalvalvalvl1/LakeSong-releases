@@ -614,3 +614,56 @@ in the error log, not hidden. Hash verify, dated backup,
 replace-after-verify, failure-untouched behavior unchanged.
 Windows updater run of v2 remains unverified until run on Windows;
 v1 no-update path was verified by user screenshot 2026-12-14.
+
+## v2026.12.14.3 updater self-update + progress output (2026-12-14)
+
+Updater-only release. LakeSong.exe unchanged from v2026.12.14.2:
+109,406,928 bytes, SHA-256
+9bcf9d5c2cfb4de96c3931e9d4e338b304c7977e323109a39a3e427d426c63f7.
+No game code changes.
+
+Evidence prompting the fix: user Windows screenshots showed the
+v2026.12.14.1 -> v2026.12.14.2 update succeeding (download verified,
+previous version backed up as LakeSong-backup-2026-12-14-143325.exe,
+updated, launched), but with blue PowerShell "Writing web request"
+progress bars and pause text interleaved with Godot output, and the
+updater files themselves did not self-update.
+
+Fix:
+- $ProgressPreference = 'SilentlyContinue' suppresses PowerShell
+  progress bars; updater prints clear text lines only.
+- Self-update: each run except -CheckOnly downloads the latest
+  LakeSong-Updater.zip, clears stale staging, extracts to a staging
+  folder, verifies LakeSong-Updater.bat/.ps1 exist, are nonempty,
+  and contain expected updater markers, detects already-current
+  updater by SHA-256, and stages verified files as
+  LakeSong-Updater.bat.new / LakeSong-Updater.ps1.new. The .bat
+  swaps both .new files in (ps1 first, bat last) on its final line
+  after the .ps1 exits, then exits without reading further lines
+  from the replaced .bat. Self-update failure removes staging,
+  leaves current updater files untouched, reports plainly, and the
+  game update still proceeds.
+- One-time manual step: updater versions before v2026.12.14.3
+  cannot self-update. Extract LakeSong-Updater.bat and
+  LakeSong-Updater.ps1 from the v2026.12.14.3 LakeSong-Windows.zip
+  (or LakeSong-Updater.zip) over the old updater files once; from
+  v2026.12.14.3 onward self-update is automatic.
+- Unchanged: exe SHA-256 verification, dated exe backup,
+  replace-after-verify, failure leaves exe untouched, pause only on
+  failure or -CheckOnly, game output redirected to
+  lakesong-launch.log / lakesong-launch-error.log.
+
+Static checks (no PowerShell on the Linux build machine, so script
+execution is not verified here): 27 passed, 0 failed, covering
+progress suppression, updater zip URL, CheckOnly skip, .new staging,
+Expand-Archive, nonempty and content-sanity verification,
+already-current detection, non-fatal failure text, stale-staging
+cleanup, exe hash verify, dated backup, replace-after-verify order,
+failure-untouched text, launch-log redirect, bat pause conditions,
+both-.new swap with ps1 before bat, swap+exit on the single final
+bat line, manifest version/size/hash matching the unchanged exe,
+and ps1 brace/paren balance.
+Windows execution of the v2026.12.14.3 updater (progress
+suppression, self-update staging/swap, clean console close) remains
+unverified until run on Windows after the one-time manual updater
+extraction.
