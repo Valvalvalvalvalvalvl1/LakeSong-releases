@@ -8,10 +8,10 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 244/244, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 266/266, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109,430,296 bytes, PE32+ x86-64 GUI executable, built with
+  embedded PCK, 109,608,176 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
   the project is GDScript-only, so no .NET runtime is needed. Export
   success is verified; running the .exe on Windows is **not** verified.
@@ -94,6 +94,12 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   and rebuilds carry a short activation lock. If menu focus is ever lost,
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
+  Version link: bottom right of the main menu shows
+  "Version 0.8.0 · Build 8." Down arrow from Exit game reaches it,
+  Up arrow returns to Exit game, Tab and Shift+Tab include it in
+  logical order, visible focus and selected-item speech apply, and
+  Enter, Space, or mouse opens "What's new in this update."
+  Escape or Close returns focus to the version link.
   Buttons that duplicate a key state it: Help (H), Cancel Join (Escape),
   Resume (Escape), Close help (H or Escape), Stop current speech (K).
   Documented duplicate key pairs only: Q/Left and E/Right turn, N/Tab
@@ -205,7 +211,7 @@ between launches.
 - Test evidence: self-test 222 passed, 0 failed; leak test exit 0,
   orphans 0, flat counts including 60 keybind panel rebuild cycles;
   localhost direct-connection MP pass; Windows export exit 0.
-  LakeSong.exe: 109,430,296 bytes, SHA-256
+  LakeSong.exe: 109,608,176 bytes, SHA-256
   6218fda02781c85cc728a519cc4499b7c9c83af651b5f7d081382e52616d4a25.
   Full evidence: TEST_REPORT.md.
 - Unverified: Windows .exe run, built-in speech audibility and
@@ -328,11 +334,13 @@ between launches.
 ## Versioning
 
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
-from the next release after `v2026.12.14.7`. Past calendar-version
-releases remain unchanged; `v2026.12.14.7` is the `0.7.0`
-initial-development baseline for precedence. Next bug-fix release:
-`v0.7.1`. Next feature release: `v0.8.0`. See
-`docs/github-naming.md`.
+for new releases. Past calendar-version releases remain unchanged;
+`v2026.12.14.7` is the `0.7.0` initial-development baseline for
+precedence. Current prepared feature release: `v0.8.0`, Build 8.
+Next bug-fix release after `v0.8.0`: `v0.8.1`. Next feature
+release after `v0.8.0`: `v0.9.0`. See `docs/github-naming.md`.
+Version, build, and What's new entries have one source:
+`scripts/systems/version_info.gd` (`VersionInfo` node).
 
 ## v2026.12.14.7 (2026-12-14, updater updates itself)
 
@@ -382,5 +390,43 @@ initial-development baseline for precedence. Next bug-fix release:
   the real executable, Win98 popup after self-install,
   AccessKit/NVDA/JAWS/Narrator behavior, built-in speech
   audibility, partner playtest/blind playability, in-person LAN.
+
+## v0.8.0 (2026-12-14, Build 8, version link and What's new)
+
+- Main menu bottom right now shows "Version 0.8.0 · Build 8." as a
+  focusable link button, clear of the bottom-left announcement and
+  responsive to the Options Text size content scaling.
+- Keyboard acceptance route: Down arrow from Exit game reaches the
+  version link; Up arrow returns to Exit game; Tab and Shift+Tab
+  include the link in logical main-menu order; visible focus and
+  selected-item speech apply; Enter, Space, or mouse opens
+  "What's new in this update"; Escape or Close returns focus to
+  the version link. Focus guard recovery returns to the intended
+  link without skipping. H still only toggles help.
+- What's new popup is a separate Godot scene/node/script
+  (`scenes/menus/whats_new_panel.tscn`,
+  `scripts/menus/whats_new_panel.gd`). Entries are selectable one
+  at a time with accessible names/descriptions; opening announces
+  title and version only, never the whole screen automatically.
+  Entries list v0.8.0 changes only, plus Semantic Versioning
+  adoption with past releases unchanged.
+- Architecture: `VersionInfo`
+  (`scripts/systems/version_info.gd`) is the single source for
+  version, build, tag, display text, accessible text, and What's
+  new entries. Updater payload is unchanged.
+- Test evidence: import exit 0; script checks exit 0 for main,
+  menu_system, whats_new_panel, version_info, input_system, and
+  test_runner; self-test 266 passed, 0 failed, including simulated
+  Down/Up, Tab/Shift+Tab, Enter, Space, mouse-signal, Escape,
+  Close, H, and focus-guard routes; leak test exit 0 with orphans
+  0 at every sample; localhost MP host/client PASS with shared
+  test PIN; Windows export exit 0. LakeSong.exe: 109608176 bytes,
+  SHA-256 03667a2a9ad8287c0d1e00fa4e36e3bb3080bcc5ec1b6372974c3c540055810f. Full evidence: TEST_REPORT.md.
+- Prepared locally only; not published by this work. Unverified:
+  v0.8.0 Windows rendering, built-in speech, AccessKit with
+  NVDA/JAWS/Narrator, partner playtest/blind playability,
+  in-person LAN, and the final Win98 updater popup test after
+  updating from v2026.12.14.7. No claim is made that the Win98
+  popup final test has passed.
 
 <!-- Made in Godot with the sauce -->
