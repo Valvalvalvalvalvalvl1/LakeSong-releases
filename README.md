@@ -8,10 +8,10 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 195/195, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 222/222, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109,405,304 bytes, PE32+ x86-64 GUI executable, built with
+  embedded PCK, 109,430,296 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
   the project is GDScript-only, so no .NET runtime is needed. Export
   success is verified; running the .exe on Windows is **not** verified.
@@ -66,7 +66,21 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
 - B: partner beacon on/off. I: shared inventory and crafting (firestarter,
   torch, jug, wooden blocks, stone block, with have/need counts and spoken
   refusals). T: status readout.
-- Enter: chat in game, activate selected menu item, submit text field.
+- Custom keybinds: Options, Keybind settings. All 26 gameplay/UI
+  actions can be rebound by selecting the action and pressing a key;
+  Escape cancels capture. Escape, Enter, Space, and Tab are reserved
+  menu keys and cannot be assigned to another action (Space/Enter can
+  be assigned back to Jump/Chat). Assigning a key already in use swaps
+  the two actions, so no action is ever unbound. Arrow keys navigate
+  menus; in game they perform their assigned action. Left/Right also
+  turn in game and Tab also scans. Current bindings persist in the
+  settings file. "Save keybind settings." saves named profiles on the
+  device (user folder, lakesong_keybind_profiles.json); profiles can
+  be loaded, overwritten, and deleted in Keybind settings. Resetting
+  defaults does not delete saved profiles. Help text and key-labelled
+  buttons always show current bindings. No typical blind-gaming preset
+  is included yet.
+- Enter: chat in game (default; rebindable), activate selected menu item, submit text field.
   Escape: only closes the open menu one level; in game with no menu open,
   Escape opens the pause menu (Resume, Options, Save game, Save and exit
   to menu); at the main menu, Escape does nothing. H: only toggles the
@@ -118,9 +132,19 @@ between launches.
 
 ## Files
 
-- `scripts/main.gd` — scene, world, UI, speech, multiplayer, save/load.
+- `scripts/main.gd` — main scene node: world, speech, multiplayer,
+  save/load, input routing. Existing menus/assets largely still live
+  here (monolith); new/changed menus, assets, and related scripts use
+  separate Godot nodes moving forward.
 - `scripts/core.gd` — pure logic: shared inventory, campfire state machine.
 - `scripts/audio.gd` — procedural sound effects synthesized in code.
+- `scripts/settings/keybind_settings.gd` — KeybindSettings node:
+  binding data, reserved-key/conflict rules, persistence, profiles.
+- `scenes/menus/keybind_settings_panel.tscn` +
+  `scripts/menus/keybind_settings_panel.gd` — KeybindSettingsPanel
+  menu node/scene: action list, key capture, profile controls.
+  Main only instantiates/connects it, routes visibility/capture keys,
+  and queries bindings.
 - `backups/` — named dated stage backups. `screenshots/` — rendered views.
 - No external assets. No generated media.
 
@@ -154,5 +178,39 @@ between launches.
   LakeSong-Updater.ps1 from the v2026.12.14.3 LakeSong-Windows.zip
   (or LakeSong-Updater.zip) over the old updater files once; from
   then on the updater keeps itself current automatically.
+
+## v2026.12.14.4 (2026-12-14)
+
+- Custom keybinds for all 26 actions: Options, "Keybind settings."
+  Select an action, press a new key; Escape cancels capture.
+  Assigning a key already in use swaps the two bindings, so no
+  action is left unbound. Reserved keys cannot be taken over:
+  Escape (menu close / Save and Exit pause menu), Enter (menu
+  activation; assignable back to Chat), Space (menu activation;
+  assignable back to Jump), and Tab (menu navigation, fixed sonar
+  alternate). Refusals are announced with the reason.
+- "Save keybind settings." saves named keybind profiles on the
+  device. Profiles can be loaded, overwritten, and deleted;
+  "Reset keybinds to defaults." restores defaults without deleting
+  saved profiles. Current bindings persist between launches.
+  Profiles stay on the device and are never uploaded.
+- Separate Godot nodes for clarity, moving forward: KeybindSettings
+  node (`scripts/settings/keybind_settings.gd`) owns binding data,
+  reserved-key/conflict rules, persistence, and profiles;
+  KeybindSettingsPanel scene
+  (`scenes/menus/keybind_settings_panel.tscn`,
+  `scripts/menus/keybind_settings_panel.gd`) owns the menu, key
+  capture, and profile controls. Main only instantiates/connects
+  them, routes visibility/capture keys, and queries bindings.
+- Test evidence: self-test 222 passed, 0 failed; leak test exit 0,
+  orphans 0, flat counts including 60 keybind panel rebuild cycles;
+  localhost direct-connection MP pass; Windows export exit 0.
+  LakeSong.exe: 109,430,296 bytes, SHA-256
+  6218fda02781c85cc728a519cc4499b7c9c83af651b5f7d081382e52616d4a25.
+  Full evidence: TEST_REPORT.md.
+- Unverified: Windows .exe run, built-in speech audibility and
+  keybind capture on Windows, partner playtest/blind playability,
+  in-person LAN joining. Space test version does not yet have
+  custom keybinds (parity gap).
 
 <!-- Made in Godot with the sauce -->

@@ -667,3 +667,147 @@ Windows execution of the v2026.12.14.3 updater (progress
 suppression, self-update staging/swap, clean console close) remains
 unverified until run on Windows after the one-time manual updater
 extraction.
+
+## Custom keybind settings + profiles (2026-12-14, unreleased)
+
+Partner conflict check before editing: GitHub list_commits for
+Valvalvalvalvalvalvl1/LakeSong-releases showed latest commit
+7e49c169b61a0f5356449cbc35169f559efcba3e "Add hidden Godot note to
+README" (2026-12-14 15:00 CST); no partner/newer commits. Nothing was
+uploaded in this change; publication waits for successful tests,
+parent review, and a fresh partner-commit check.
+
+Architecture (separate nodes moving forward): KeybindSettings node
+(scripts/settings/keybind_settings.gd) owns binding data, reserved
+keys, swap-on-conflict, settings persistence, and device profiles
+(user://lakesong_keybind_profiles.json). KeybindSettingsPanel scene
+(scenes/menus/keybind_settings_panel.tscn) with
+scripts/menus/keybind_settings_panel.gd owns the menu, capture state,
+and profile controls. Main instantiates/connects both, routes panel
+visibility and capture keys, and queries bindings for dispatch,
+held-key polling, help text, and key-labelled buttons. Existing
+menus/assets largely remain in scripts/main.gd (monolith, not
+refactored in this change); every menu/script touched or added here
+follows separate-node organization. No new assets; no generated media.
+
+Design: 26 rebindable actions. Reserved: Escape (menu close / Save
+and Exit pause), Enter (menu activation/text submit; assignable back
+to Chat), Space (menu activation; assignable back to Jump), Tab
+(menu navigation + fixed sonar alternate). Modifiers/invalid keys
+refused with spoken reason. Conflict swaps bindings; no action is
+left unbound. Arrows navigate menus and perform assigned actions in
+game; Left/Right remain fixed turn alternates. Escape cancels capture
+only; Escape in panel returns to Options entry. "Save keybind
+settings." saves named profiles on device; load/overwrite/delete and
+reset-to-defaults (profiles kept) included. Invalid/duplicate/
+reserved saved bindings sanitize to safe defaults.
+
+Backup before editing: backups/lakesong-pre-custom-keybinds-2026-12-14.zip,
+1,036,933 bytes, 26 entries, contents verified (testzip None),
+SHA-256 be3539f41a00cf83a6d4dea1091d7f5d958671f825696196e563c9144ffbdfd9,
+2026-12-14 15:11 CST.
+
+Evidence (Godot 4.7.2 standard, Linux):
+- Import: `godot --headless --path . --import` exit 0; generated
+  .uid files for both new scripts.
+- Script checks: `--check-only --script` on scripts/main.gd,
+  scripts/settings/keybind_settings.gd, and
+  scripts/menus/keybind_settings_panel.gd, each exit 0.
+- Self-test: `timeout 180 godot --headless --verbose --path . --
+  --selftest` exit 0, final line "SELFTEST RESULT: 222 passed,
+  0 failed", plus "KEYBINDS actions=26 profiles_restored=true
+  help=H interact=F". New checks cover separate node/scene/script
+  presence, defaults, panel open/focus, capture assign + refocus,
+  actual dispatch on new key and not old key, polling mapping,
+  swap conflict, reserved Tab refusal, Escape cancels capture,
+  dynamic help/labels, empty profile name refusal, profile
+  save/load/overwrite/delete, persistence reload, invalid-data
+  sanitize, reset keeps profiles, null-focus recovery, rapid Enter,
+  Escape returns to Options entry. Device settings/profiles were
+  snapshotted and restored byte-for-byte by the test.
+- Leak test: `timeout 240 godot --headless --verbose --path . --
+  --leaktest` exit 0. keybind_panel_cycles after 60 panel rebuilds:
+  objects=2705 nodes=593 orphans=0. Final: objects=2746 nodes=593
+  orphans=0, "LEAKTEST DONE", no leaked-instance lines. RSS is not
+  measurable in this sandbox (rss_kb=-1); object/node/orphan counts
+  are the leak evidence.
+- Localhost MP: direct connection with test PIN env set, host exit 0
+  "MPTEST HOST PASS", client exit 0 "MPTEST CLIENT PASS". LAN PIN
+  discovery timed out in the sandbox (UDP broadcast blocked, as
+  previously recorded); in-person LAN remains unverified.
+- Rendered path: `xvfb-run godot --path . --resolution 1280x800 --
+  --keybind-shot` exit 0, "KEYBIND SHOT err=0 size=(1280, 720)
+  panel_visible=true focus=Move forward: W." Screenshot inspected:
+  title, instructions, focused first action, scrollbar visible.
+  Headless/Xvfb audio errors are environment-only (no audio device).
+- Export: `godot --headless --path . --export-release
+  "Windows Desktop" ./LakeSong.exe` exit 0; export log packs
+  keybind_settings_panel.gdc, keybind_settings.gdc, and the panel
+  scene remap. LakeSong.exe 109,430,296 bytes, SHA-256
+  6218fda02781c85cc728a519cc4499b7c9c83af651b5f7d081382e52616d4a25,
+  PE32+ x86-64 GUI. Manifest/updater still name previous release;
+  version bump and manifest hash update are publication steps.
+
+Unverified: Windows .exe run, built-in speech audibility and keybind
+capture on Windows, partner playtest/blind playability, in-person LAN
+joining, space-version custom keybind parity (not implemented).
+
+## v2026.12.14.4 release preparation (2026-12-14, local only)
+
+Prepared locally; nothing uploaded. Publication waits for successful
+tests, parent review, and a fresh partner-commit check. User rule:
+do not upload changes to the repository until all tests are
+successful.
+
+Changes in this release: custom keybinds for 26 actions with
+swap-on-conflict; reserved Escape/Enter/Space/Tab; "Save keybind
+settings." named profiles on device with load/overwrite/delete and
+reset-to-defaults keeping profiles; separate Godot nodes
+KeybindSettings (scripts/settings/keybind_settings.gd) and
+KeybindSettingsPanel (scenes/menus/keybind_settings_panel.tscn +
+scripts/menus/keybind_settings_panel.gd), per the separate-nodes
+architecture rule moving forward.
+
+Manifest updater/lakesong-version.json bumped to v2026.12.14.4,
+date 2026-12-14, LakeSong.exe size 109430296, SHA-256
+6218fda02781c85cc728a519cc4499b7c9c83af651b5f7d081382e52616d4a25.
+Updater .bat/.ps1 contain no hardcoded version/hash (only the
+historical v2026.12.14.3 self-update note); self-update and
+progress-bar suppression unchanged. LakeSong-Updater.zip contains
+only LakeSong-Updater.bat and LakeSong-Updater.ps1 (no manifest),
+so it is unchanged.
+
+Prior evidence for this build: self-test 222 passed, 0 failed;
+leak test exit 0, orphans 0; localhost MP pass; export exit 0.
+Release-prep rerun evidence is appended below after the rerun.
+
+Unverified: Windows .exe run, built-in speech audibility and
+keybind capture on Windows, partner playtest/blind playability,
+in-person LAN joining, space-version custom keybind parity.
+
+Release-prep rerun (2026-12-14, Godot 4.7.2 standard Linux,
+after manifest/docs/zip updates; nothing uploaded):
+- `Godot_v4.7.2-stable_linux.x86_64 --headless --path . --import`
+  exit 0.
+- `--headless --path . --check-only --script` on scripts/main.gd,
+  scripts/core.gd, scripts/audio.gd,
+  scripts/settings/keybind_settings.gd, and
+  scripts/menus/keybind_settings_panel.gd: each exit 0.
+- `timeout 180 Godot --headless --verbose --path . -- --selftest`
+  exit 0. Final lines include "KEYBINDS actions=26
+  profiles_restored=true help=H interact=F" and
+  "SELFTEST RESULT: 222 passed, 0 failed". No leaked-instance lines.
+- `timeout 240 Godot --headless --verbose --path . -- --leaktest`
+  exit 0. keybind_panel_cycles objects=2705 nodes=593 orphans=0;
+  final objects=2746 nodes=593 orphans=0; "LEAKTEST DONE".
+  RSS not measurable in sandbox (rss_kb=-1).
+- Zip verification: LakeSong-source.zip 35 entries, testzip None,
+  no .exe/backups/saves/settings/profiles/PINs/logs/personal files;
+  manifest inside is v2026.12.14.4 with matching exe size/hash;
+  README inside contains the v2026.12.14.4 section and the hidden
+  sauce comment. LakeSong-Windows.zip 3 entries (LakeSong.exe,
+  LakeSong-Updater.bat, LakeSong-Updater.ps1, same level), exe
+  inside 109,430,296 bytes, SHA-256
+  6218fda02781c85cc728a519cc4499b7c9c83af651b5f7d081382e52616d4a25.
+  LakeSong-Updater.zip 2 entries (.bat/.ps1 only), contents match
+  updater/ files byte-for-byte.
