@@ -33,6 +33,12 @@ on the updater keeps itself current automatically.
 Options: -CheckOnly (console report only), -NoLaunch (update
 without launching), -Console (text output instead of the window).
 
+Downloads use a 30-second no-byte stall timeout, up to 3 attempts
+(HttpClient, then an HttpWebRequest fallback), periodic file
+flushes, byte-level progress below 1 percent, and responsive
+cancellation. A stalled attempt is aborted and retried with a
+clear status instead of sitting at 0 bytes indefinitely.
+
 Blind accessibility (guidance: Princeton OIT, Write Accessible
 Code, https://oit.princeton.edu/services/digital-accessibility/write-accessible-code):
 native WinForms controls only (Form, Label, ProgressBar, Button),
@@ -573,67 +579,244 @@ function Show-TerminalState($Status, $Detail) {
     Pump-Ui
 }
 
-function Wait-Task($Task) {
+$script:DownloadStallTimeoutSeconds = 30
+$script:DownloadMaxAttempts = 3
+
+function Wait-DownloadTask($Task, $Deadline, $StallMessage, $CancelSource) {
     while (-not $Task.IsCompleted) {
-        if ($script:CancelRequested) { throw 'Update cancelled by user.' }
+        if ($script:CancelRequested) {
+            if ($CancelSource) { try { $CancelSource.Cancel() } catch { } }
+            throw 'Update cancelled by user.'
+        }
+        if ([DateTime]::UtcNow -ge $Deadline) {
+            if ($CancelSource) { try { $CancelSource.Cancel() } catch { } }
+            throw $StallMessage
+        }
         Pump-Ui
-        Start-Sleep -Milliseconds 40
+        Start-Sleep -Milliseconds 25
     }
-    if ($Task.IsFaulted) { throw $Task.Exception.InnerException }
-    if ($Task.IsCanceled) { throw 'Update cancelled by user.' }
+    if ($script:CancelRequested) { throw 'Update cancelled by user.' }
+    if ($Task.IsFaulted) {
+        $Inner = $Task.Exception.InnerException
+        if ($Inner) { throw $Inner }
+        throw $Task.Exception
+    }
+    if ($Task.IsCanceled) {
+        if ([DateTime]::UtcNow -ge $Deadline) { throw $StallMessage }
+        throw 'Update cancelled by user.'
+    }
     return $Task.Result
 }
 
-function Download-File($Url, $OutFile, $ExpectedSize, $ShowProgress) {
-    # Real progress via HttpClient stream; partial file removed by caller
-    # on cancel/failure. Redirects (GitHub release assets) are followed
-    # by the default handler.
-    Add-Type -AssemblyName System.Net.Http
-    $Client = New-Object System.Net.Http.HttpClient
-    $Client.DefaultRequestHeaders.UserAgent.ParseAdd('LakeSong-Updater')
-    $Client.Timeout = [TimeSpan]::FromMinutes(30)
+function Wait-DownloadDelay($Seconds) {
+    $Until = [DateTime]::UtcNow.AddSeconds($Seconds)
+    while ([DateTime]::UtcNow -lt $Until) {
+        if ($script:CancelRequested) { throw 'Update cancelled by user.' }
+        Pump-Ui
+        Start-Sleep -Milliseconds 50
+    }
+}
+
+function Set-DownloadProgress($Label, $Downloaded, $Total, $ElapsedSeconds, $Attempt, $ShowProgress) {
+    if (-not $ShowProgress) { Pump-Ui; return }
+    $Culture = [System.Globalization.CultureInfo]::InvariantCulture
+    $BytesText = ([int64]$Downloaded).ToString('N0', $Culture)
+    $MbText = ($Downloaded / 1MB).ToString('0.0', $Culture)
+    if ($Total -gt 0) {
+        $PercentValue = [Math]::Min(100.0, ($Downloaded * 100.0 / $Total))
+        $Percent = [int][Math]::Floor($PercentValue)
+        $PercentText = $PercentValue.ToString('0.0', $Culture)
+        $TotalMbText = ($Total / 1MB).ToString('0.0', $Culture)
+        $Detail = "$Label`: $PercentText% - $BytesText bytes ($MbText MB) of $TotalMbText MB - ${ElapsedSeconds}s - attempt $Attempt of $script:DownloadMaxAttempts"
+    } else {
+        $Percent = 0
+        $Detail = "$Label`: $BytesText bytes ($MbText MB) - ${ElapsedSeconds}s - attempt $Attempt of $script:DownloadMaxAttempts"
+    }
+    # Byte detail updates below 1 percent; accessible milestone
+    # announcements remain sparse inside Set-ProgressPercent.
+    $script:LastShownPercent = $Percent
+    Set-ProgressPercent $Percent $Detail
+}
+
+function Copy-DownloadStream($InStream, $OutFile, $Total, $ExpectedSize, $ShowProgress, $Label, $Attempt, $CancelSource) {
+    $OutStream = New-Object System.IO.FileStream($OutFile, [System.IO.FileMode]::Create, [System.IO.FileAccess]::Write, [System.IO.FileShare]::Read, 81920, [System.IO.FileOptions]::SequentialScan)
     try {
-        $Response = Wait-Task ($Client.GetAsync($Url, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead))
-        try {
-            $Response.EnsureSuccessStatusCode() | Out-Null
-            $Total = $ExpectedSize
-            if ($Response.Content.Headers.ContentLength) {
-                $Total = [int64]$Response.Content.Headers.ContentLength
+        $Buffer = New-Object byte[] 81920
+        [int64]$Downloaded = 0
+        $Started = [DateTime]::UtcNow
+        $LastByteAt = $Started
+        $LastProgressAt = [DateTime]::MinValue
+        Set-DownloadProgress $Label 0 $Total 0 $Attempt $ShowProgress
+        while ($true) {
+            if ($script:CancelRequested) {
+                if ($CancelSource) { try { $CancelSource.Cancel() } catch { } }
+                throw 'Update cancelled by user.'
             }
-            $InStream = Wait-Task ($Response.Content.ReadAsStreamAsync())
-            $OutStream = [System.IO.File]::Create($OutFile)
-            try {
-                $Buffer = New-Object byte[] 81920
-                [int64]$Downloaded = 0
-                while ($true) {
-                    if ($script:CancelRequested) { throw 'Update cancelled by user.' }
-                    $Read = Wait-Task ($InStream.ReadAsync($Buffer, 0, $Buffer.Length))
-                    if ($Read -le 0) { break }
-                    $OutStream.Write($Buffer, 0, $Read)
-                    $Downloaded += $Read
-                    if ($ShowProgress -and $Total -gt 0) {
-                        $Percent = [int][Math]::Floor($Downloaded * 100 / $Total)
-                        if ($Percent -ne $script:LastShownPercent) {
-                            $script:LastShownPercent = $Percent
-                            $Detail = '{0}%  -  {1:0.0} MB of {2:0.0} MB' -f $Percent, ($Downloaded / 1MB), ($Total / 1MB)
-                            Set-ProgressPercent $Percent $Detail
-                        } else {
-                            Pump-Ui
-                        }
-                    } else {
-                        Pump-Ui
-                    }
-                }
-            } finally {
-                $OutStream.Dispose()
-                $InStream.Dispose()
+            $Deadline = $LastByteAt.AddSeconds($script:DownloadStallTimeoutSeconds)
+            $StallMessage = "$Label download stalled: no bytes received for $script:DownloadStallTimeoutSeconds seconds."
+            if ($CancelSource) {
+                $ReadTask = $InStream.ReadAsync($Buffer, 0, $Buffer.Length, $CancelSource.Token)
+            } else {
+                $ReadTask = $InStream.ReadAsync($Buffer, 0, $Buffer.Length)
             }
-        } finally {
-            $Response.Dispose()
+            $Read = Wait-DownloadTask $ReadTask $Deadline $StallMessage $CancelSource
+            if ($Read -le 0) { break }
+            $OutStream.Write($Buffer, 0, $Read)
+            # Flush every chunk so the temporary file size visibly
+            # grows instead of remaining at 0 bytes in Explorer.
+            $OutStream.Flush()
+            $Downloaded += $Read
+            $LastByteAt = [DateTime]::UtcNow
+            if (($LastByteAt - $LastProgressAt).TotalMilliseconds -ge 250) {
+                $LastProgressAt = $LastByteAt
+                $Elapsed = [int][Math]::Floor(($LastByteAt - $Started).TotalSeconds)
+                Set-DownloadProgress $Label $Downloaded $Total $Elapsed $Attempt $ShowProgress
+            } else {
+                Pump-Ui
+            }
         }
+        $OutStream.Flush($true)
+        $Elapsed = [int][Math]::Floor(([DateTime]::UtcNow - $Started).TotalSeconds)
+        Set-DownloadProgress $Label $Downloaded $Total $Elapsed $Attempt $ShowProgress
+        if ($ExpectedSize -gt 0 -and $Downloaded -ne [int64]$ExpectedSize) {
+            throw "$Label download size mismatch: received $Downloaded bytes, expected $ExpectedSize bytes."
+        }
+        if ($Total -gt 0 -and $Downloaded -ne [int64]$Total) {
+            throw "$Label download ended early: received $Downloaded of $Total bytes."
+        }
+        return $Downloaded
     } finally {
+        $OutStream.Dispose()
+    }
+}
+
+function Download-FileHttpClientOnce($Url, $OutFile, $ExpectedSize, $ShowProgress, $Label, $Attempt) {
+    Add-Type -AssemblyName System.Net.Http
+    $Handler = New-Object System.Net.Http.HttpClientHandler
+    $Handler.AllowAutoRedirect = $true
+    $Handler.MaxAutomaticRedirections = 10
+    $Handler.AutomaticDecompression = [System.Net.DecompressionMethods]::None
+    $Handler.UseProxy = $true
+    $Client = New-Object System.Net.Http.HttpClient($Handler, $true)
+    $Client.DefaultRequestHeaders.UserAgent.ParseAdd('LakeSong-Updater')
+    $Client.DefaultRequestHeaders.Accept.ParseAdd('*/*')
+    [void]$Client.DefaultRequestHeaders.TryAddWithoutValidation('Accept-Encoding', 'identity')
+    $Client.DefaultRequestHeaders.CacheControl = New-Object System.Net.Http.Headers.CacheControlHeaderValue
+    $Client.DefaultRequestHeaders.CacheControl.NoCache = $true
+    # Stall deadlines below replace a long whole-download timeout.
+    $Client.Timeout = [System.Threading.Timeout]::InfiniteTimeSpan
+    $CancelSource = New-Object System.Threading.CancellationTokenSource
+    $Response = $null
+    $InStream = $null
+    try {
+        $Deadline = [DateTime]::UtcNow.AddSeconds($script:DownloadStallTimeoutSeconds)
+        $StallMessage = "$Label download stalled: no response headers received for $script:DownloadStallTimeoutSeconds seconds."
+        $Response = Wait-DownloadTask ($Client.GetAsync($Url, [System.Net.Http.HttpCompletionOption]::ResponseHeadersRead, $CancelSource.Token)) $Deadline $StallMessage $CancelSource
+        $Response.EnsureSuccessStatusCode() | Out-Null
+        $Total = $ExpectedSize
+        if ($Response.Content.Headers.ContentLength) {
+            $Total = [int64]$Response.Content.Headers.ContentLength
+        }
+        $Deadline = [DateTime]::UtcNow.AddSeconds($script:DownloadStallTimeoutSeconds)
+        $InStream = Wait-DownloadTask ($Response.Content.ReadAsStreamAsync()) $Deadline "$Label download stalled before the response stream opened." $CancelSource
+        [void](Copy-DownloadStream $InStream $OutFile $Total $ExpectedSize $ShowProgress $Label $Attempt $CancelSource)
+    } finally {
+        if ($InStream) { $InStream.Dispose() }
+        if ($Response) { $Response.Dispose() }
+        $CancelSource.Dispose()
         $Client.Dispose()
     }
+}
+
+function Download-FileHttpWebRequestOnce($Url, $OutFile, $ExpectedSize, $ShowProgress, $Label, $Attempt) {
+    # Fallback transport for the final attempt. This still streams
+    # to disk with the same stall/cancel/flush/progress behavior and
+    # does not use a PowerShell web cmdlet, so no blue progress
+    # bar can appear.
+    $Request = [System.Net.HttpWebRequest]::Create($Url)
+    $Request.Method = 'GET'
+    $Request.AllowAutoRedirect = $true
+    $Request.MaximumAutomaticRedirections = 10
+    $Request.UserAgent = 'LakeSong-Updater'
+    $Request.Accept = '*/*'
+    $Request.Headers.Set('Accept-Encoding', 'identity')
+    $Request.CachePolicy = New-Object System.Net.Cache.RequestCachePolicy([System.Net.Cache.RequestCacheLevel]::NoCacheNoStore)
+    $Request.Timeout = $script:DownloadStallTimeoutSeconds * 1000
+    $Request.ReadWriteTimeout = $script:DownloadStallTimeoutSeconds * 1000
+    $Request.KeepAlive = $false
+    $CancelSource = New-Object System.Threading.CancellationTokenSource
+    $Response = $null
+    $InStream = $null
+    $Completed = $false
+    try {
+        $Async = $Request.BeginGetResponse($null, $null)
+        $Deadline = [DateTime]::UtcNow.AddSeconds($script:DownloadStallTimeoutSeconds)
+        while (-not $Async.IsCompleted) {
+            if ($script:CancelRequested) {
+                try { $CancelSource.Cancel() } catch { }
+                try { $Request.Abort() } catch { }
+                throw 'Update cancelled by user.'
+            }
+            if ([DateTime]::UtcNow -ge $Deadline) {
+                try { $Request.Abort() } catch { }
+                throw "$Label download stalled: no response headers received for $script:DownloadStallTimeoutSeconds seconds."
+            }
+            Pump-Ui
+            Start-Sleep -Milliseconds 25
+        }
+        $Response = $Request.EndGetResponse($Async)
+        if ([int]$Response.StatusCode -lt 200 -or [int]$Response.StatusCode -ge 300) {
+            throw "$Label download failed with HTTP $([int]$Response.StatusCode)."
+        }
+        $Total = $ExpectedSize
+        if ($Response.ContentLength -gt 0) { $Total = [int64]$Response.ContentLength }
+        $InStream = $Response.GetResponseStream()
+        [void](Copy-DownloadStream $InStream $OutFile $Total $ExpectedSize $ShowProgress $Label $Attempt $CancelSource)
+        $Completed = $true
+    } finally {
+        if (-not $Completed) { try { $Request.Abort() } catch { } }
+        if ($InStream) { $InStream.Dispose() }
+        if ($Response) { $Response.Dispose() }
+        $CancelSource.Dispose()
+    }
+}
+
+function Download-File($Url, $OutFile, $ExpectedSize, $ShowProgress, $Label, $StatusText) {
+    if (-not $Label) { $Label = Split-Path -Leaf $OutFile }
+    if (-not $StatusText) { $StatusText = 'Downloading Updates' }
+    $LastError = $null
+    for ($Attempt = 1; $Attempt -le $script:DownloadMaxAttempts; $Attempt++) {
+        if ($script:CancelRequested) { throw 'Update cancelled by user.' }
+        if (Test-Path $OutFile) { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue }
+        if ($ShowProgress) {
+            $script:LastAnnouncedMilestone = -1
+            $script:LastShownPercent = -1
+            Set-DownloadProgress $Label 0 $ExpectedSize 0 $Attempt $true
+        }
+        try {
+            if ($Attempt -lt $script:DownloadMaxAttempts) {
+                Download-FileHttpClientOnce $Url $OutFile $ExpectedSize $ShowProgress $Label $Attempt
+            } else {
+                Download-FileHttpWebRequestOnce $Url $OutFile $ExpectedSize $ShowProgress $Label $Attempt
+            }
+            return
+        } catch {
+            if ($script:CancelRequested -or $_.Exception.Message -eq 'Update cancelled by user.') {
+                if (Test-Path $OutFile) { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue }
+                throw 'Update cancelled by user.'
+            }
+            $LastError = $_.Exception.Message
+            if (Test-Path $OutFile) { Remove-Item $OutFile -Force -ErrorAction SilentlyContinue }
+            if ($Attempt -ge $script:DownloadMaxAttempts) { break }
+            $Delay = if ($Attempt -eq 1) { 2 } else { 5 }
+            $RetryDetail = "$Label download stalled or failed. Retrying attempt $($Attempt + 1) of $script:DownloadMaxAttempts in $Delay seconds. Last error: $LastError"
+            Set-Status $StatusText $RetryDetail $true
+            if ($ShowProgress) { Set-DownloadProgress $Label 0 $ExpectedSize 0 ($Attempt + 1) $true }
+            Wait-DownloadDelay $Delay
+            Set-Status $StatusText "$Label download retry attempt $($Attempt + 1) of $script:DownloadMaxAttempts started." $true
+        }
+    }
+    throw "$Label download failed after $script:DownloadMaxAttempts attempts. Last error: $LastError Nothing was replaced."
 }
 
 function Remove-StagedUpdater {
@@ -652,7 +835,7 @@ function Stage-UpdaterSelfUpdate {
         Set-Status 'Checking for Updates' 'Checking for updater self-update.'
         Set-ProgressMarquee
         Remove-StagedUpdater
-        Download-File $UpdaterZipUrl $TempUpdaterZip 0 $false
+        Download-File $UpdaterZipUrl $TempUpdaterZip 0 $false 'Updater package' 'Checking for Updates'
         Expand-Archive -Path $TempUpdaterZip -DestinationPath $UpdaterStagingDir -Force
 
         $Staged = @{}
@@ -851,8 +1034,8 @@ function Install-GodotSource($Manifest) {
     try {
         Set-Status 'Downloading Updates' 'Downloading Godot files for LakeSong-Godot.'
         Set-ProgressPercent 0 'Godot files 0%'
-        Download-File $SourceUrl $TempSourceZip 0 $true
-        Download-File $ShaSumsUrl $TempShaSums 0 $false
+        Download-File $SourceUrl $TempSourceZip 0 $true 'Godot files' 'Downloading Updates'
+        Download-File $ShaSumsUrl $TempShaSums 0 $false 'Checksum file' 'Downloading Updates'
         $Expected = $null
         foreach ($Line in (Get-Content $TempShaSums)) { if ($Line -match '^([0-9a-fA-F]{64})\s+.*LakeSong-source\.zip$') { $Expected = $Matches[1].ToLower() } }
         if ($Manifest.source_sha256) { $Expected = ([string]$Manifest.source_sha256).ToLower() }
@@ -904,7 +1087,7 @@ function Invoke-Update {
         Set-Status 'Checking files' 'Checking files before update.' $true
         Set-Status 'Checking for Updates' "Checking github.com/$Repo for the latest version."
         Set-ProgressMarquee
-        Download-File $ManifestUrl $TempManifest 0 $false
+        Download-File $ManifestUrl $TempManifest 0 $false 'Update information' 'Checking for Updates'
         $Manifest = Get-Content -Path $TempManifest -Raw | ConvertFrom-Json
         Remove-Item $TempManifest -Force -ErrorAction SilentlyContinue
         if (-not $Manifest.version -or -not $Manifest.sha256) {
@@ -935,9 +1118,9 @@ function Invoke-Update {
             $script:LastAnnouncedMilestone = -1
             $script:LastShownPercent = -1
             Set-Status 'Downloading Updates' 'Starting download.'
-            Set-ProgressPercent 0 '0%  -  0.0 MB'
+            Set-ProgressPercent 0 'LakeSong.exe: 0.0% - 0 bytes (0.0 MB) - 0s - attempt 1 of 3'
             if (Test-Path $TempExe) { Remove-Item $TempExe -Force }
-            Download-File $ExeUrl $TempExe ([int64]$Manifest.size) $true
+            Download-File $ExeUrl $TempExe ([int64]$Manifest.size) $true 'LakeSong.exe' 'Downloading Updates'
 
             $script:Cancellable = $false
             if ($script:GuiMode) {
