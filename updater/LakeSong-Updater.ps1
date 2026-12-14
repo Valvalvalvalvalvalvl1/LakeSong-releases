@@ -75,6 +75,15 @@ $TempUpdaterZip = Join-Path $Folder 'LakeSong-Updater-download.tmp.zip'
 $UpdaterStagingDir = Join-Path $Folder 'LakeSong-Updater-staging.tmp'
 $OutLog = Join-Path $Folder 'lakesong-launch.log'
 $ErrLog = Join-Path $Folder 'lakesong-launch-error.log'
+$SourceUrl = "https://github.com/$Repo/releases/latest/download/LakeSong-source.zip"
+$ShaSumsUrl = "https://github.com/$Repo/releases/latest/download/SHA256SUMS.txt"
+$GodotFolder = Join-Path $Folder 'LakeSong-Godot'
+$UpdaterSettingsPath = Join-Path $Folder 'lakesong-updater-settings.json'
+$TempSourceZip = Join-Path $Folder 'LakeSong-source-download.tmp.zip'
+$TempShaSums = Join-Path $Folder 'SHA256SUMS-download.tmp.txt'
+$SourceStagingDir = Join-Path $Folder 'LakeSong-Godot-staging.tmp'
+$script:GodotDownloadChosen = $false
+$script:GodotPromptAnswered = $false
 
 $script:GuiMode = (-not $Console) -and (-not $CheckOnly)
 $script:Busy = $false
@@ -717,12 +726,182 @@ function Start-SelfUpdateHelper {
     )
 }
 
+function Test-GodotSourceInstalled {
+    return (Test-Path (Join-Path $GodotFolder 'project.godot')) -and (Test-Path (Join-Path $GodotFolder 'scenes')) -and (Test-Path (Join-Path $GodotFolder 'scripts'))
+}
+function Get-UpdaterSettings {
+    try {
+        if (Test-Path $UpdaterSettingsPath) {
+            $Data = Get-Content -Path $UpdaterSettingsPath -Raw | ConvertFrom-Json
+            return @{ do_not_mention_godot_files = [bool]$Data.do_not_mention_godot_files }
+        }
+    } catch { }
+    return @{ do_not_mention_godot_files = $false }
+}
+function Save-UpdaterSettings($DoNotMention) {
+    try { @{ do_not_mention_godot_files = [bool]$DoNotMention } | ConvertTo-Json | Set-Content -Path $UpdaterSettingsPath -Encoding UTF8 } catch { }
+}
+function Resolve-GodotFilesPrompt {
+    # Ordering rule: modal prompt FIRST, before checking/downloading/
+    # updating game or source and before launching. No network work
+    # runs while this prompt is open.
+    if (Test-GodotSourceInstalled) { $script:GodotPromptAnswered = $true; return }
+    $Settings = Get-UpdaterSettings
+    if ($Settings.do_not_mention_godot_files) { $script:GodotPromptAnswered = $true; return }
+    if (-not $script:GuiMode) { $script:GodotPromptAnswered = $true; return }
+    $Prompt = New-Object System.Windows.Forms.Form
+    $Prompt.Text = 'LakeSong Godot files'
+    $Prompt.AccessibleName = 'LakeSong Godot files prompt'
+    $Prompt.AccessibleDescription = 'Choose Download or Not now. No update runs until this prompt is answered.'
+    $Prompt.Size = New-Object System.Drawing.Size(520, 300)
+    $Prompt.MinimumSize = New-Object System.Drawing.Size(440, 280)
+    $Prompt.MaximumSize = New-Object System.Drawing.Size(760, 520)
+    $Prompt.StartPosition = 'CenterScreen'
+    $Prompt.BackColor = [System.Drawing.Color]::FromArgb(192,192,192)
+    $Prompt.Font = New-Object System.Drawing.Font('Tahoma', 11)
+    $Label = New-Object System.Windows.Forms.Label
+    $Label.Text = "Download all Godot files for editing into LakeSong-Godot?`r`n`r`nUse Godot 4.7.2 standard. GDScript. No .NET/Mono required.`r`nThe update will not run until this prompt is answered."
+    $Label.AccessibleName = 'Godot files question'
+    $Label.AccessibleDescription = $Label.Text
+    $Label.Location = New-Object System.Drawing.Point(20, 20)
+    $Label.Size = New-Object System.Drawing.Size(460, 120)
+    $Prompt.Controls.Add($Label)
+    $Check = New-Object System.Windows.Forms.CheckBox
+    $Check.Text = 'Do not mention this again.'
+    $Check.AccessibleName = 'Do not mention this again.'
+    $Check.AccessibleDescription = 'When checked, future updater runs will not ask about Godot files.'
+    $Check.Location = New-Object System.Drawing.Point(20, 155)
+    $Check.Size = New-Object System.Drawing.Size(320, 30)
+    $Check.TabIndex = 0
+    $Prompt.Controls.Add($Check)
+    $Download = New-Object System.Windows.Forms.Button
+    $Download.Text = '&Download.'
+    $Download.AccessibleName = 'Download Godot files (Alt+D)'
+    $Download.AccessibleDescription = 'Downloads Godot files into LakeSong-Godot, then updates and launches LakeSong.'
+    $Download.Location = New-Object System.Drawing.Point(220, 205)
+    $Download.Size = New-Object System.Drawing.Size(120, 36)
+    $Download.TabIndex = 1
+    $Download.Add_Click({ $script:GodotDownloadChosen = $true; $script:GodotPromptAnswered = $true; Save-UpdaterSettings $Check.Checked; $Prompt.Close() })
+    $Prompt.Controls.Add($Download)
+    $NotNow = New-Object System.Windows.Forms.Button
+    $NotNow.Text = '&Not now.'
+    $NotNow.AccessibleName = 'Not now (Alt+N)'
+    $NotNow.AccessibleDescription = 'Updates LakeSong only. Escape or closing this prompt also counts as Not now.'
+    $NotNow.Location = New-Object System.Drawing.Point(355, 205)
+    $NotNow.Size = New-Object System.Drawing.Size(120, 36)
+    $NotNow.TabIndex = 2
+    $NotNow.Add_Click({ $script:GodotDownloadChosen = $false; $script:GodotPromptAnswered = $true; Save-UpdaterSettings $Check.Checked; $Prompt.Close() })
+    $Prompt.Controls.Add($NotNow)
+    $Prompt.AcceptButton = $Download
+    $Prompt.CancelButton = $NotNow
+    $Prompt.Add_FormClosing({
+        # Escape/X counts as explicit Not now; respect checkbox.
+        if (-not $script:GodotPromptAnswered) {
+            $script:GodotDownloadChosen = $false
+            $script:GodotPromptAnswered = $true
+            Save-UpdaterSettings $Check.Checked
+        }
+    })
+    $Prompt.Add_Shown({ [void]$Download.Focus(); Announce-Accessible 'Download Godot files for editing into LakeSong-Godot? Godot 4.7.2 standard. No update runs until answered.' $true })
+    [void]$Prompt.ShowDialog()
+}
+function Get-Sha256OrNull($Path) {
+    try {
+        if (-not (Test-Path $Path)) { return $null }
+        $Item = Get-Item $Path
+        if ($Item.Length -le 0) { return $null }
+        return (Get-FileHash -Path $Path -Algorithm SHA256).Hash.ToLower()
+    } catch { return $null }
+}
+function Test-UpdaterIntegrity($Manifest) {
+    Set-Status 'Checking files' 'Checking LakeSong.exe and updater files.' $true
+    $Bad = @()
+    if ($Manifest.updater_files) {
+        foreach ($Name in @('LakeSong-Updater.bat','LakeSong-Updater.ps1','LakeSong-Updater.vbs')) {
+            $Expected = $Manifest.updater_files.$Name.sha256
+            $Actual = Get-Sha256OrNull (Join-Path $Folder $Name)
+            if ($Expected -and $Actual -ne ([string]$Expected).ToLower()) { $Bad += $Name }
+        }
+    }
+    if ($Bad.Count -gt 0) {
+        Set-Status 'Repairing files' ("Repairing updater files: " + ($Bad -join ', ')) $true
+        Stage-UpdaterSelfUpdate
+        foreach ($Name in $Bad) {
+            $Staged = Join-Path $Folder ($Name + '.new')
+            $Expected = $Manifest.updater_files.$Name.sha256
+            if ((Get-Sha256OrNull $Staged) -ne ([string]$Expected).ToLower()) { throw "Updater repair failed verification for $Name. Corrupt files were not launched." }
+        }
+    }
+    return $Bad
+}
+function Get-SourceIntegrityProblems($BaseFolder, $HashListPath) {
+    $Problems = @()
+    if (-not (Test-Path $HashListPath)) { return @('docs/source-file-hashes.json missing') }
+    $Hashes = Get-Content -Path $HashListPath -Raw | ConvertFrom-Json
+    foreach ($Prop in $Hashes.PSObject.Properties) {
+        $Rel = $Prop.Name.Replace('/', '\')
+        $Path = Join-Path $BaseFolder $Rel
+        $Actual = Get-Sha256OrNull $Path
+        if (-not $Actual -or $Actual -ne ([string]$Prop.Value.sha256).ToLower() -or (Get-Item $Path -ErrorAction SilentlyContinue).Length -ne [int64]$Prop.Value.size) { $Problems += $Prop.Name }
+    }
+    return $Problems
+}
+function Install-GodotSource($Manifest) {
+    if (-not (Test-GodotSourceInstalled) -and -not $script:GodotDownloadChosen) { return }
+    try {
+        Set-Status 'Downloading Updates' 'Downloading Godot files for LakeSong-Godot.'
+        Set-ProgressPercent 0 'Godot files 0%'
+        Download-File $SourceUrl $TempSourceZip 0 $true
+        Download-File $ShaSumsUrl $TempShaSums 0 $false
+        $Expected = $null
+        foreach ($Line in (Get-Content $TempShaSums)) { if ($Line -match '^([0-9a-fA-F]{64})\s+.*LakeSong-source\.zip$') { $Expected = $Matches[1].ToLower() } }
+        if ($Manifest.source_sha256) { $Expected = ([string]$Manifest.source_sha256).ToLower() }
+        if ($Expected) {
+            $Actual = (Get-FileHash -Path $TempSourceZip -Algorithm SHA256).Hash.ToLower()
+            if ($Actual -ne $Expected) { throw 'Godot source download did not match published SHA-256.' }
+        }
+        if (Test-Path $SourceStagingDir) { Remove-Item $SourceStagingDir -Recurse -Force }
+        New-Item -ItemType Directory -Path $SourceStagingDir | Out-Null
+        Expand-Archive -LiteralPath $TempSourceZip -DestinationPath $SourceStagingDir -Force
+        if (-not (Test-Path (Join-Path $SourceStagingDir 'project.godot')) -or -not (Test-Path (Join-Path $SourceStagingDir 'scenes')) -or -not (Test-Path (Join-Path $SourceStagingDir 'scripts'))) { throw 'Godot source package was incomplete.' }
+        Set-Status 'Checking files' 'Checking Godot source files.' $true
+        $StagedProblems = @(Get-SourceIntegrityProblems $SourceStagingDir (Join-Path $SourceStagingDir 'docs\source-file-hashes.json'))
+        if ($StagedProblems.Count -gt 0) { throw ("Downloaded Godot source failed integrity check: " + ($StagedProblems -join ', ')) }
+        $InstalledProblems = @()
+        if (Test-Path $GodotFolder) {
+            $InstalledProblems = @(Get-SourceIntegrityProblems $GodotFolder (Join-Path $SourceStagingDir 'docs\source-file-hashes.json'))
+            if ($InstalledProblems.Count -gt 0) {
+                Set-Status 'Repairing files' ("Repairing $($InstalledProblems.Count) Godot files: " + ($InstalledProblems -join ', ') + '. Existing folder, including edits, will be backed up first.') $true
+                try { Add-Content -Path $ErrLog -Value ("Godot integrity repair: " + ($InstalledProblems -join ', ')) } catch { }
+            }
+        }
+        $Stamp = Get-Date -Format 'yyyy-MM-dd-HHmmss'
+        if (Test-Path $GodotFolder) {
+            $Backup = Join-Path $Folder "LakeSong-Godot-backup-$Stamp"
+            Move-Item -LiteralPath $GodotFolder -Destination $Backup
+            Set-Status 'Updating to the most recent version' "Previous Godot files backed up as $Backup"
+            try { Move-Item -LiteralPath $SourceStagingDir -Destination $GodotFolder }
+            catch { Move-Item -LiteralPath $Backup -Destination $GodotFolder; throw }
+        } else {
+            Move-Item -LiteralPath $SourceStagingDir -Destination $GodotFolder
+        }
+        Set-Status 'Updating to the most recent version' 'Godot files installed in LakeSong-Godot. Use Godot 4.7.2 standard.'
+    } catch {
+        # Failure leaves existing source untouched; game update proceeds.
+        $Message = "Godot files were not installed or updated: $($_.Exception.Message) Existing LakeSong-Godot files were left untouched. Log: $ErrLog"
+        try { Add-Content -Path $ErrLog -Value $Message } catch { }
+        Set-Status 'Updating to the most recent version' $Message $true
+        if (Test-Path $SourceStagingDir) { Remove-Item $SourceStagingDir -Recurse -Force -ErrorAction SilentlyContinue }
+    } finally {
+        if (Test-Path $TempSourceZip) { Remove-Item $TempSourceZip -Force -ErrorAction SilentlyContinue }
+        if (Test-Path $TempShaSums) { Remove-Item $TempShaSums -Force -ErrorAction SilentlyContinue }
+    }
+}
+
 function Invoke-Update {
     $script:Busy = $true
     try {
-        if (-not $CheckOnly) {
-            Stage-UpdaterSelfUpdate
-        }
+        Set-Status 'Checking files' 'Checking files before update.' $true
         Set-Status 'Checking for Updates' "Checking github.com/$Repo for the latest version."
         Set-ProgressMarquee
         Download-File $ManifestUrl $TempManifest 0 $false
@@ -732,6 +911,7 @@ function Invoke-Update {
             throw 'The update information was incomplete. Nothing was changed.'
         }
         Set-Version "$($Manifest.version)"
+        if (-not $CheckOnly) { [void](Test-UpdaterIntegrity $Manifest) }
         if (-not $script:GuiMode) {
             Write-Host "Latest version: $($Manifest.version) ($($Manifest.date))."
         }
@@ -783,6 +963,7 @@ function Invoke-Update {
             Set-ProgressPercent 100 "LakeSong updated to $($Manifest.version)."
         }
 
+        if (-not $CheckOnly) { Install-GodotSource $Manifest }
         if (-not $CheckOnly -and -not $NoLaunch) {
             if (-not (Test-Path $ExePath)) {
                 throw 'LakeSong.exe was not found after updating.'
@@ -814,9 +995,10 @@ if ($script:GuiMode) {
     $script:Form.Add_Shown({
         # Initial focus on Cancel: predictable keyboard start.
         [void]$script:CancelButton.Focus()
-        Announce-Accessible 'LakeSong Updater. Checking for Updates.' $false
-        $script:LastAnnouncedStatus = 'Checking for Updates'
         try {
+            Resolve-GodotFilesPrompt
+            Announce-Accessible 'LakeSong Updater. Checking for Updates.' $false
+            $script:LastAnnouncedStatus = 'Checking for Updates'
             Invoke-Update
         }
         catch {
