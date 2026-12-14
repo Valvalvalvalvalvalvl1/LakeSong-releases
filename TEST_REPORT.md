@@ -575,3 +575,42 @@ Still unverified: Windows collision/crash behavior, Windows TTS/RAM,
 in-person LAN discovery/PIN join, partner playtest. The reported
 crash remains unreproduced; if it recurs, lakesong_crash_log.txt in
 the user folder holds the last actions before the close.
+
+## v2026.12.14.2 exit-leak + updater-pause repair (2026-12-14)
+
+Reproduced with `--headless --verbose -- --selftest`: exit 0 but
+`WARNING: 2 ObjectDB instances were leaked at exit`, leaked
+AudioStreamWAV + AudioStreamPlaybackWAV (refcount 1 each), orphan
+StringName Master. Root cause: a player still playing at quit; the
+audio server holds its playback past ObjectDB cleanup. Stopping in
+`_exit_tree` alone did not fix it (verified, same 2 leaks).
+
+Fix: `LakeAudio.shutdown()` stops all players/boiling and nulls
+streams + clears stream cache; single `_quit_clean(code)` exit route
+(menu Exit, window close via auto_accept_quit=false +
+NOTIFICATION_WM_CLOSE_REQUEST, MP/selftest/leaktest/shots) calls
+shutdown, waits 2 frames + 0.05s, then quits. New selftest check:
+audio shutdown clears players and streams for clean exit.
+
+Evidence (Godot 4.7.2 standard):
+- Import exit 0, 0 script/parse errors.
+- --check-only exit 0 on core/audio/main.
+- Verbose selftest exit 0: SELFTEST RESULT 196 passed, 0 failed;
+  no leaked instances, no orphan StringName in exit log.
+- Verbose leaktest exit 0: LEAKTEST DONE, orphans=0 throughout,
+  gather/movement soak flat objects=2579 nodes=546, final
+  objects=2617 static_mem=48456911, no leaked instances at exit.
+- Localhost MP PIN: host exit 0 MPTEST HOST PASS, client exit 0
+  MPTEST CLIENT PASS, present_pin ok=true, no leaked instances.
+- Export exit 0, final lines savepack / [ DONE ] savepack.
+- LakeSong.exe 109,406,928 bytes, 2026-12-14 14:27 CST,
+  SHA-256 9bcf9d5c2cfb4de96c3931e9d4e338b304c7977e323109a39a3e427d426c63f7.
+
+Updater: bat pauses only on nonzero exit or -CheckOnly; success
+closes cleanly. Ps1 launches game with stdout/stderr redirected to
+lakesong-launch.log / lakesong-launch-error.log beside the exe, so
+Godot console output no longer interleaves; errors are preserved
+in the error log, not hidden. Hash verify, dated backup,
+replace-after-verify, failure-untouched behavior unchanged.
+Windows updater run of v2 remains unverified until run on Windows;
+v1 no-update path was verified by user screenshot 2026-12-14.
