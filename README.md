@@ -325,6 +325,15 @@ between launches.
   rendering, progress/cancel behavior, updater self-update
   swap, and NVDA/JAWS/Narrator screen-reader behavior.
 
+## Versioning
+
+LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
+from the next release after `v2026.12.14.7`. Past calendar-version
+releases remain unchanged; `v2026.12.14.7` is the `0.7.0`
+initial-development baseline for precedence. Next bug-fix release:
+`v0.7.1`. Next feature release: `v0.8.0`. See
+`docs/github-naming.md`.
+
 ## v2026.12.14.7 (2026-12-14, updater updates itself)
 
 - The updater is one of the things that updates. LakeSong.exe now
