@@ -1577,7 +1577,7 @@ func _run_selftest() -> void:
 	var acc_help_text = " ".join(help_box.find_children("", "Button", true, false).map(func(b: Variant) -> String: return b.text))
 	check.call("princeton help accessibility entry", acc_help_text.contains("only selected item is spoken") and acc_help_text.contains("Text size"))
 
-	# v0.8.0 version/build link and What's new popup: explicit
+	# v0.8.1 version/build link and What's new popup: explicit
 	# keyboard acceptance routes, not only code-text presence.
 	if not speech_enabled:
 		set_speech_enabled(true)
@@ -1593,12 +1593,12 @@ func _run_selftest() -> void:
 	var version_rect = version_link_button.get_global_rect()
 	var announce_rect = announce_label.get_global_rect()
 	var version_focus_style = version_link_button.get_theme_stylebox("focus") as StyleBoxFlat
-	check.call("version info single source v0.8.0 build 8", version_info.VERSION == "0.8.0" and version_info.BUILD == 8 and version_info.TAG == "v0.8.0" and version_info.display_text() == "Version 0.8.0 · Build 8.")
+	check.call("version info single source v0.8.1 build 9", version_info.VERSION == "0.8.1" and version_info.BUILD == 9 and version_info.TAG == "v0.8.1" and version_info.display_text() == "Version 0.8.1 · Build 9.")
 	check.call("version link bottom right clear of announcement", version_link_button.anchor_left == 1.0 and version_link_button.anchor_right == 1.0 and version_link_button.anchor_top == 1.0 and version_link_button.anchor_bottom == 1.0 and version_link_button.offset_right < 0.0 and version_link_button.offset_bottom < 0.0 and not version_rect.intersects(announce_rect))
-	check.call("version link after exit in menu order", version_entry_names == ["New Game.", "Join Game.", "Options.", "Help (H).", "Exit game.", "Version 0.8.0 · Build 8."] and menu_buttons[4].text == "Exit game." and menu_buttons[5] == version_link_button)
-	check.call("version link accessible name role value focus", version_link_button.accessibility_name == "Version 0.8.0 · Build 8." and version_link_button.accessibility_description.contains("Link button") and version_link_button.accessibility_description.contains("version 0.8.0, build 8") and version_focus_style != null and version_focus_style.border_width_left >= 3)
+	check.call("version link after exit in menu order", version_entry_names == ["New Game.", "Join Game.", "Options.", "Help (H).", "Exit game.", "Version 0.8.1 · Build 9."] and menu_buttons[4].text == "Exit game." and menu_buttons[5] == version_link_button)
+	check.call("version link accessible name role value focus", version_link_button.accessibility_name == "Version 0.8.1 · Build 9." and version_link_button.accessibility_description.contains("Link button") and version_link_button.accessibility_description.contains("version 0.8.1, build 9") and version_focus_style != null and version_focus_style.border_width_left >= 3)
 	var whats_new_text = " ".join(version_info.whats_new_entries())
-	check.call("whats new v0.8.0 content only", version_info.whats_new_entries().size() == 10 and whats_new_text.contains("bottom right") and whats_new_text.contains("Semantic Versioning") and whats_new_text.contains("Past releases unchanged") and whats_new_text.contains("Escape opens pause") and whats_new_text.contains("Menu text wraps") and not whats_new_text.contains("Win98"))
+	check.call("whats new v0.8.1 updater stall only", version_info.whats_new_entries().size() == 4 and whats_new_text.contains("0.8.1, Build 9") and whats_new_text.contains("30 seconds") and whats_new_text.contains("3 attempts") and whats_new_text.contains("below 1%") and whats_new_text.contains("Godot-files prompt") and not whats_new_text.contains("Win98"))
 	# Down from Exit game reaches link and speaks selected item only;
 	# Up returns to Exit game.
 	reset_lock.call()
@@ -1606,7 +1606,7 @@ func _run_selftest() -> void:
 	Input.parse_input_event(make_key.call(KEY_DOWN))
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check.call("down exit reaches version link speaks", get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.0 · Build 8.")
+	check.call("down exit reaches version link speaks", get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.1 · Build 9.")
 	Input.parse_input_event(make_key.call(KEY_UP))
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1624,7 +1624,7 @@ func _run_selftest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check.call("shift tab version returns exit", owner_text.call() == "Exit game.")
-	focus_text.call(menu_panel, "Version 0.8.0")
+	focus_text.call(menu_panel, "Version 0.8.1")
 	Input.parse_input_event(make_key.call(KEY_TAB))
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1653,10 +1653,10 @@ func _run_selftest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var whats_new_entries = _panel_entries(whats_new_panel)
-	check.call("enter version opens whats new focused", whats_new_panel.visible and whats_new_entries.size() == 11 and get_viewport().gui_get_focus_owner() == whats_new_entries[0] and last_spoken == "What's new in this update. Version 0.8.0 · Build 8.")
+	check.call("enter version opens whats new focused", whats_new_panel.visible and whats_new_entries.size() == 5 and get_viewport().gui_get_focus_owner() == whats_new_entries[0] and last_spoken == "What's new in this update. Version 0.8.1 · Build 9.")
 	check.call("whats new heading entries close accessible", whats_new_panel.accessibility_name == "What's new in this update panel." and whats_new_box.get_node("Title").text == "What's new in this update" and _entry_text(whats_new_entries[-1]) == "Close what's new (Escape)." and whats_new_entries[0].accessibility_description.contains("What's new entry"))
 	_input(make_key.call(KEY_ESCAPE))
-	check.call("escape whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.0 · Build 8.")
+	check.call("escape whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.1 · Build 9.")
 	# Space opens; Close button returns focus to link.
 	reset_lock.call()
 	Input.parse_input_event(make_key.call(KEY_SPACE))
@@ -1670,7 +1670,7 @@ func _run_selftest() -> void:
 	reset_lock.call()
 	focus_text.call(whats_new_panel, "Close what's new (Escape).")
 	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
-	check.call("close whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.0 · Build 8.")
+	check.call("close whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.1 · Build 9.")
 	# Mouse activation signal route opens same popup; H still only
 	# toggles help and Escape from help returns to What's new.
 	reset_lock.call()
