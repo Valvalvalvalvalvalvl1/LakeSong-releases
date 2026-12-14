@@ -213,4 +213,47 @@ between launches.
   in-person LAN joining. Space test version does not yet have
   custom keybinds (parity gap).
 
+## v2026.12.14.5 (2026-12-14, prepared locally, not yet published)
+
+- Careful monolith refactor, no behavior/feature changes. The
+  4,545-line `scripts/main.gd` is now a 425-line coordinator (shared
+  state, startup, crash log, keybind routing, engine callbacks).
+  Separate Godot nodes/scripts own the rest:
+  - `MenuSystem` (`scripts/menus/menu_system.gd`): every menu panel,
+    focus guard, help/GPS/log/inventory/campfire panels. Each menu
+    is its own scene/node/script under `scenes/menus/` and
+    `scripts/menus/` (main menu, join, options, pause, campfire,
+    inventory, chat, help, GPS, announcement log, keybind settings).
+  - `WorldSystem` (`scripts/world/world_system.gd`): terrain data,
+    collision, rendering. Asset nodes carry their own scripts under
+    `scripts/world/assets/` (tree, rock, dry grass, puffball, berry
+    bush, pot, jug, firestarter, torch, campfire, partner, lake,
+    terrain, placed block, player camera, sun, world environment).
+  - `SpeechSystem`, `NetworkSystem`, `InputSystem`
+    (`scripts/systems/`): settings/speech/announcements; LAN
+    discovery, PIN auth, host-authoritative actions, chat, save/load;
+    keyboard dispatch, movement, camera, sonar/status speech.
+  - `KeybindSettings` (`scripts/settings/`) and
+    `KeybindSettingsPanel` (`scenes/menus/`, `scripts/menus/`)
+    unchanged from v2026.12.14.4. `TestRunner`
+    (`scripts/tests/test_runner.gd`) owns self-test/leak/screenshots.
+  - Root scene moved to `scenes/main.tscn`.
+- GitHub naming audit and standard: `docs/github-naming.md`. Tags
+  stay `vYYYY.MM.DD.N`, titles `LakeSong vYYYY.MM.DD.N`, releases are
+  manually marked Latest (four-part calendar version is not strict
+  Semantic Versioning), and stable asset names (`LakeSong.exe`,
+  `LakeSong-Windows.zip`, `LakeSong-source.zip`,
+  `lakesong-version.json`, `LakeSong-Updater.*`) are the updater
+  contract and do not change. `SHA256SUMS.txt` added as a release
+  asset. No published tag/release/asset was renamed.
+- Test evidence: import exit 0, every script check exit 0, self-test
+  225 passed 0 failed (222 prior + system/menu/asset node checks),
+  leak test exit 0 orphans 0, localhost MP host/client pass with
+  shared test PIN, Windows export exit 0. LakeSong.exe: 109,508,096
+  bytes, SHA-256 145161a40b0d7ba96520186648442704970377895c90ee19a00820b8a4247427. Full evidence: TEST_REPORT.md.
+- Unverified: Windows .exe run, built-in speech audibility and
+  keybind capture on Windows, partner playtest/blind playability,
+  in-person LAN joining. Space test version still lacks custom
+  keybinds (parity gap).
+
 <!-- Made in Godot with the sauce -->

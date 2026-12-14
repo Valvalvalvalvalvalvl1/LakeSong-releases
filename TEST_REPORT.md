@@ -811,3 +811,50 @@ after manifest/docs/zip updates; nothing uploaded):
   6218fda02781c85cc728a519cc4499b7c9c83af651b5f7d081382e52616d4a25.
   LakeSong-Updater.zip 2 entries (.bat/.ps1 only), contents match
   updater/ files byte-for-byte.
+
+## Monolith refactor + GitHub naming audit (2026-12-14, local only)
+
+Partner-commit check before editing: latest commit d16169c
+(v2026.12.14.4), no partner/newer commits. Backups with verified
+contents: lakesong-pre-monolith-refactor-2026-12-14.zip,
+lakesong-refactor-stage1-menus-2026-12-14.zip,
+lakesong-refactor-stage2-world-2026-12-14.zip,
+lakesong-refactor-stage3-systems-2026-12-14.zip,
+lakesong-refactor-stage3-complete-2026-12-14.zip (backups/ folder).
+
+Stages, each followed by self-test before continuing:
+1. Menus: MenuSystem node/script + 10 panel scenes/scripts.
+   Self-test 222 passed, 0 failed.
+2. World/assets: WorldSystem node/script + 17 asset scripts.
+   Self-test 222 passed, 0 failed (one HALF/SIZE constant parse
+   failure fixed before the passing run).
+3. Systems: SpeechSystem, NetworkSystem, InputSystem, TestRunner
+   nodes/scripts; thin main wrappers then removed so main.gd is a
+   425-line coordinator (was 4,545). Self-test 225 passed, 0 failed
+   after adding system/menu/asset node checks. One intermittent
+   pre-existing failure ("depenetrate from rock spoken", announcement
+   cooldown timing) was made deterministic in the test by resetting
+   the cooldown before the forced-overlap check; no game behavior
+   changed. Input engine callbacks renamed in InputSystem
+   (handle_input/handle_unhandled_input/tick_process) so main's
+   _input/_unhandled_input/_process are the only engine entry points.
+
+Final verification (Godot 4.7.2 standard, Linux):
+- Import exit 0; --check-only exit 0 for every scripts/**/*.gd.
+- Self-test exit 0: SELFTEST RESULT: 225 passed, 0 failed,
+  KEYBINDS actions=26 profiles_restored=true, 0 SCRIPT ERROR lines.
+- Leak test exit 0: LEAKTEST DONE, final orphans=0 nodes=609,
+  gather/movement soak flat objects=2768 nodes=609. RSS
+  unmeasurable in sandbox (rss_kb=-1).
+- Localhost MP with LAKESONG_MP_PIN shared by both processes:
+  host exit 0 MPTEST HOST PASS, client exit 0 MPTEST CLIENT PASS.
+  (Without the shared PIN both correctly fail PIN auth.)
+- Windows export exit 0. LakeSong.exe 109508096 bytes, SHA-256 145161a40b0d7ba96520186648442704970377895c90ee19a00820b8a4247427,
+  PE32+ x86-64 GUI. Manifest prepared as v2026.12.14.5 with
+  matching size/hash; not published.
+- Naming audit: no spaces, reserved Windows names, case collisions,
+  or non-snake_case Godot paths. Standard in docs/github-naming.md.
+  main.tscn moved to scenes/main.tscn, project.godot updated.
+
+Unverified: Windows .exe run/speech/key capture, partner playtest,
+in-person LAN joining, space-version keybind parity.
