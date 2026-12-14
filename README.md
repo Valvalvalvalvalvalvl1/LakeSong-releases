@@ -8,10 +8,10 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 244/244, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 292/292, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109,430,296 bytes, PE32+ x86-64 GUI executable, built with
+  embedded PCK, 109,608,176 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
   the project is GDScript-only, so no .NET runtime is needed. Export
   success is verified; running the .exe on Windows is **not** verified.
@@ -94,6 +94,12 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   and rebuilds carry a short activation lock. If menu focus is ever lost,
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
+  Version link: bottom right of the main menu shows
+  "Version 0.8.0 · Build 8." Down arrow from Exit game reaches it,
+  Up arrow returns to Exit game, Tab and Shift+Tab include it in
+  logical order, visible focus and selected-item speech apply, and
+  Enter, Space, or mouse opens "What's new in this update."
+  Escape or Close returns focus to the version link.
   Buttons that duplicate a key state it: Help (H), Cancel Join (Escape),
   Resume (Escape), Close help (H or Escape), Stop current speech (K).
   Documented duplicate key pairs only: Q/Left and E/Right turn, N/Tab
@@ -205,7 +211,7 @@ between launches.
 - Test evidence: self-test 222 passed, 0 failed; leak test exit 0,
   orphans 0, flat counts including 60 keybind panel rebuild cycles;
   localhost direct-connection MP pass; Windows export exit 0.
-  LakeSong.exe: 109,430,296 bytes, SHA-256
+  LakeSong.exe: 109,608,176 bytes, SHA-256
   6218fda02781c85cc728a519cc4499b7c9c83af651b5f7d081382e52616d4a25.
   Full evidence: TEST_REPORT.md.
 - Unverified: Windows .exe run, built-in speech audibility and
@@ -328,11 +334,13 @@ between launches.
 ## Versioning
 
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
-from the next release after `v2026.12.14.7`. Past calendar-version
-releases remain unchanged; `v2026.12.14.7` is the `0.7.0`
-initial-development baseline for precedence. Next bug-fix release:
-`v0.7.1`. Next feature release: `v0.8.0`. See
-`docs/github-naming.md`.
+for new releases. Past calendar-version releases remain unchanged;
+`v2026.12.14.7` is the `0.7.0` initial-development baseline for
+precedence. Current prepared feature release: `v0.8.0`, Build 8.
+Next bug-fix release after `v0.8.0`: `v0.8.1`. Next feature
+release after `v0.8.0`: `v0.9.0`. See `docs/github-naming.md`.
+Version, build, and What's new entries have one source:
+`scripts/systems/version_info.gd` (`VersionInfo` node).
 
 ## v2026.12.14.7 (2026-12-14, updater updates itself)
 
@@ -383,4 +391,114 @@ initial-development baseline for precedence. Next bug-fix release:
   AccessKit/NVDA/JAWS/Narrator behavior, built-in speech
   audibility, partner playtest/blind playability, in-person LAN.
 
+## v0.8.0 (2026-12-14, Build 8, version link and What's new)
+
+- Main menu bottom right now shows "Version 0.8.0 · Build 8." as a
+  focusable link button, clear of the bottom-left announcement and
+  responsive to the Options Text size content scaling.
+- Keyboard acceptance route: Down arrow from Exit game reaches the
+  version link; Up arrow returns to Exit game; Tab and Shift+Tab
+  include the link in logical main-menu order; visible focus and
+  selected-item speech apply; Enter, Space, or mouse opens
+  "What's new in this update"; Escape or Close returns focus to
+  the version link. Focus guard recovery returns to the intended
+  link without skipping. H still only toggles help.
+- What's new popup is a separate Godot scene/node/script
+  (`scenes/menus/whats_new_panel.tscn`,
+  `scripts/menus/whats_new_panel.gd`). Entries are selectable one
+  at a time with accessible names/descriptions; opening announces
+  title and version only, never the whole screen automatically.
+  Entries list v0.8.0 changes only, plus Semantic Versioning
+  adoption with past releases unchanged.
+- Architecture: `VersionInfo`
+  (`scripts/systems/version_info.gd`) is the single source for
+  version, build, tag, display text, accessible text, and What's
+  new entries. Updater payload is unchanged.
+- Test evidence: import exit 0; script checks exit 0 for main,
+  menu_system, whats_new_panel, version_info, input_system, and
+  test_runner; self-test 292 passed, 0 failed, including simulated
+  Down/Up, Tab/Shift+Tab, Enter, Space, mouse-signal, Escape,
+  Close, H, and focus-guard routes; leak test exit 0 with orphans
+  0 at every sample; localhost MP host/client PASS with shared
+  test PIN; Windows export exit 0. LakeSong.exe: 109656664 bytes,
+  SHA-256 c431ab38e9362b7de956280c5737acc9abef5e37506656e9a67b1537107b7f81. Full evidence: TEST_REPORT.md.
+- Prepared locally only; not published by this work. Unverified:
+  v0.8.0 Windows rendering, built-in speech, AccessKit with
+  NVDA/JAWS/Narrator, partner playtest/blind playability,
+  in-person LAN, and the final Win98 updater popup test after
+  updating from v2026.12.14.7. No claim is made that the Win98
+  popup final test has passed.
+
 <!-- Made in Godot with the sauce -->
+
+## v0.8.0 repair: in-game Options, readability, audio (2026-12-14)
+
+- Escape in gameplay opens visible pause directly in `_input`:
+  Resume, Options, Save game, Save and exit. Options opens in
+  game; Escape returns to pause Options entry; Resume/Escape
+  resumes. Main-menu Options still works.
+- All menu/help/What's new/options/keybind/inventory/campfire/
+  chat/log/GPS/join buttons and labels autowrap inside wider
+  viewport-fitted panels, vertical scroll only, no horizontal
+  runoff at text sizes 80/100/120/140/160%. Long help text split
+  and shortened (examples: keybind entry 363->82 chars, menus
+  330->91, What's new keyboard 150->84, PIN error 157->82,
+  campfire pot 176->91). Help/What's new entries max 130 chars.
+- HUD/announcement have dark backing, wrap, resize by text size;
+  announcement hidden under non-main panels and does not overlap
+  main panel/version link. Screenshots rendered 1280x720:
+  menu/help/pause/options_ingame and menu/help/pause/options at
+  160% in screenshots/, inspected visually.
+- Audio root-cause audit: streams were valid 22050 Hz 16-bit,
+  Master bus, but cues were quiet, volume mapping subtracted
+  extra level, invalid persisted volume was unsanitized, and no
+  Windows test route existed. Repair: lazy ensure-ready players,
+  Master unmuted 0 dB, louder UI/ping cues, invalid volume
+  sanitizes to audible defaults, explicit zero/toggle mute only.
+- Options audio controls: Universal/Music/Ping/Effects volume
+  sliders and On/Off toggles. Real Music/Ping/Effects buses send
+  to Master. Ping = sonar/partner beacon. Effects = menu,
+  footsteps, gather, cooking/boiling, world. Music = quiet
+  procedural coded-tone ambient loop. Universal affects
+  Music/Ping/Effects only; Speech toggle/volume separate.
+  Settings persist; old Sound volume migrates to Universal.
+  Test sound/Test ping/Test music buttons included.
+- Self-test exit 0: 292 passed, 0 failed. READABILITY
+  scales=0.8,1.0,1.2,1.4,1.6 detail= (empty). AUDIO
+  peak_min=0.241 player_playing=true volume_db=-1.94.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 all 20 samples,
+  rss_kb=-1 (unmeasurable). Baseline objects=2784 nodes=601
+  static_mem=44383796. Panel cycles objects=3046 nodes=665.
+  State rebuild objects flat 3045 static_mem flat 55212776.
+  Final objects=3162 nodes=673 static_mem=56203476
+  video_mem=0 audio_children=12. Windows RAM unverified.
+- Localhost MP direct client with shared PIN: host exit 0
+  MPTEST HOST PASS; client exit 0 MPTEST CLIENT PASS. PIN
+  discovery route timed out in sandbox UDP and is not claimed.
+- Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109656664 bytes, SHA-256 c431ab38e9362b7de956280c5737acc9abef5e37506656e9a67b1537107b7f81. Exact updater payload bytes
+  verified inside exe; updater unchanged.
+- Unverified: Windows rendering/audio audibility/speech,
+  AccessKit/NVDA/JAWS/Narrator, partner playtest, in-person LAN,
+  Windows RAM/exit, final Win98 updater popup test.
+
+## Godot source folder
+
+Use **Godot 4.7.2 standard** (GDScript; no .NET/Mono required).
+The updater keeps editable project files in `LakeSong-Godot/`
+beside LakeSong.exe. If that folder is not installed and the
+prompt is not suppressed, the Win98 updater asks first, before
+checking/downloading/updating/launching: Download or Not now,
+with functioning checkbox "Do not mention this again." saved in
+`lakesong-updater-settings.json` beside the exe. Escape/X counts
+as Not now and respects the checkbox. If LakeSong-Godot is
+installed, updater updates it from LakeSong-source.zip after
+SHA-256 verification against SHA256SUMS.txt, staging extraction,
+and a dated `LakeSong-Godot-backup-<stamp>` backup before
+replace. Source failure leaves existing source untouched, logs
+the specific error, and the game update proceeds. Windows
+prompt/download/extract remains unverified until final test;
+the final test may show the prompt because source is not
+installed beside the user's exe.
+
+Updater integrity: after prompt answer, "Checking files" verifies exe/updater hashes and Godot source against docs/source-file-hashes.json; "Repairing files" repairs missing/corrupt/truncated/zero-byte files from verified downloads, dated backups preserve edits, corrupt game is not launched.

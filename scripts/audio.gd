@@ -10,11 +10,15 @@ const RATE := 22050
 var streams: Dictionary = {}
 var players: Array[AudioStreamPlayer] = []
 var next_player := 0
-var volume_db := -6.0
+var volume_db := -2.0
+var play_count := 0
+var last_play_name := ""
+var last_player: AudioStreamPlayer
 # One reused positional player for the cooking boil. It is never created
 # per state change, so repeated cooking/sync cycles cannot accumulate
 # audio players or orphan nodes.
 var boiling_player: AudioStreamPlayer3D
+var music_player: AudioStreamPlayer
 var boiling_active := false
 var boiling_progress := 0.0
 var boiling_start_count := 0
@@ -23,13 +27,32 @@ const BOILING_BASE_BUBBLES_PER_SECOND := 7.0
 
 
 func _ready() -> void:
+	_ensure_ready()
+
+func _ensure_ready() -> void:
+	if not players.is_empty() and not streams.is_empty():
+		return
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var master_bus = AudioServer.get_bus_index("Master")
+	if master_bus >= 0:
+		AudioServer.set_bus_mute(master_bus, false)
+		AudioServer.set_bus_volume_db(master_bus, 0.0)
+	for bus_name in ["Music", "Ping", "Effects"]:
+		if AudioServer.get_bus_index(bus_name) < 0:
+			AudioServer.add_bus()
+			var bus_index = AudioServer.bus_count - 1
+			AudioServer.set_bus_name(bus_index, bus_name)
+			AudioServer.set_bus_send(bus_index, "Master")
 	for i in 10:
 		var p := AudioStreamPlayer.new()
-		p.bus = "Master"
+		p.bus = "Effects"
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		p.volume_db = volume_db
 		add_child(p)
 		players.append(p)
 	boiling_player = AudioStreamPlayer3D.new()
-	boiling_player.bus = "Master"
+	boiling_player.bus = "Effects"
+	boiling_player.process_mode = Node.PROCESS_MODE_ALWAYS
 	boiling_player.unit_size = 3.0
 	boiling_player.max_distance = 24.0
 	boiling_player.attenuation_model = AudioStreamPlayer3D.ATTENUATION_INVERSE_DISTANCE
@@ -37,6 +60,14 @@ func _ready() -> void:
 	add_child(boiling_player)
 	_build()
 	boiling_player.stream = streams["boiling_loop"]
+	music_player = AudioStreamPlayer.new()
+	music_player.name = "MusicPlayer"
+	music_player.bus = "Music"
+	music_player.process_mode = Node.PROCESS_MODE_ALWAYS
+	music_player.volume_db = -18.0
+	music_player.stream = streams["music_loop"]
+	add_child(music_player)
+	music_player.play()
 
 
 func shutdown() -> void:
@@ -52,6 +83,9 @@ func shutdown() -> void:
 	if is_instance_valid(boiling_player):
 		boiling_player.stop()
 		boiling_player.stream = null
+	if is_instance_valid(music_player):
+		music_player.stop()
+		music_player.stream = null
 	streams.clear()
 
 
@@ -187,11 +221,12 @@ func set_boiling(active: bool, progress: float = 0.0, world_pos: Vector3 = Vecto
 		stop_boiling()
 		return
 	boiling_progress = clampf(progress, 0.0, 1.0)
+	_ensure_ready()
 	if boiling_player == null:
 		return
 	boiling_player.global_position = world_pos
 	boiling_player.pitch_scale = boiling_pitch(boiling_progress)
-	boiling_player.volume_db = volume_db + linear_to_db(boiling_volume_scale(boiling_progress))
+	boiling_player.volume_db = linear_to_db(boiling_volume_scale(boiling_progress))
 	if not boiling_active:
 		boiling_active = true
 		boiling_start_count += 1
@@ -208,6 +243,27 @@ func stop_boiling() -> void:
 	boiling_progress = 0.0
 
 
+func _music_loop() -> AudioStreamWAV:
+	# Quiet 8-second procedural ambient pad, coded tones only.
+	var dur := 8.0
+	var n := int(RATE * dur)
+	var s := PackedFloat32Array()
+	s.resize(n)
+	var chords = [[220.0, 261.63, 329.63], [196.0, 246.94, 293.66], [174.61, 220.0, 261.63], [164.81, 196.0, 246.94]]
+	for i in n:
+		var t := float(i) / RATE
+		var chord = chords[int(t / 2.0) % chords.size()]
+		var fade = sin(PI * fmod(t, 2.0) / 2.0)
+		var value = 0.0
+		for freq in chord:
+			value += sin(TAU * freq * t) + 0.25 * sin(TAU * freq * 2.0 * t)
+		s[i] = 0.055 * (0.35 + 0.65 * fade) * value / 3.0
+	var w := _wav(s)
+	w.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	w.loop_begin = 0
+	w.loop_end = n
+	return w
+
 func _build() -> void:
 	streams["step_grass"] = _noise(0.16, 0.35, 0.55, 11)
 	streams["step_dirt"] = _noise(0.14, 0.4, 0.3, 12)
@@ -220,10 +276,10 @@ func _build() -> void:
 	streams["gather"] = _mix([[0.0, _noise(0.12, 0.35, 0.6, 17)], [0.05, _tone(660.0, 0.12, 0.3)]])
 	streams["place"] = _mix([[0.0, _tone(180.0, 0.12, 0.5)], [0.0, _noise(0.07, 0.3, 0.25, 18)]])
 	streams["remove"] = _noise(0.18, 0.45, 0.35, 19)
-	streams["ui_move"] = _tone(440.0, 0.06, 0.25)
-	streams["ui_select"] = _tone(660.0, 0.1, 0.3)
+	streams["ui_move"] = _tone(440.0, 0.09, 0.45)
+	streams["ui_select"] = _tone(660.0, 0.14, 0.5)
 	streams["error"] = _tone(196.0, 0.22, 0.4, 165.0)
-	streams["beacon"] = _tone(880.0, 0.16, 0.32)
+	streams["beacon"] = _tone(880.0, 0.2, 0.5)
 	streams["chat"] = _tone(988.0, 0.09, 0.25)
 	streams["eat"] = _mix([[0.0, _noise(0.1, 0.3, 0.4, 20)], [0.16, _noise(0.1, 0.3, 0.4, 21)], [0.32, _tone(392.0, 0.18, 0.3)]])
 	streams["fire_light"] = _mix([[0.0, _noise(0.5, 0.35, 0.5, 22)], [0.15, _tone(220.0, 0.4, 0.2, 330.0)]])
@@ -233,16 +289,23 @@ func _build() -> void:
 	streams["cook_done"] = _mix([
 		[0.0, _tone(523.0, 0.16, 0.4)], [0.14, _tone(659.0, 0.16, 0.4)],
 		[0.28, _tone(784.0, 0.3, 0.42)]])
-	streams["scan"] = _tone(1046.0, 0.25, 0.22, 1568.0, 0.1)
+	streams["scan"] = _tone(1046.0, 0.3, 0.42, 1568.0, 0.1)
+	streams["test_sound"] = _mix([[0.0, _tone(523.0, 0.22, 0.65)], [0.2, _tone(784.0, 0.28, 0.65)]])
 	streams["boiling_loop"] = _boiling_loop()
+	streams["music_loop"] = _music_loop()
 
 
-func play(name: String, vol_scale: float = 1.0, pitch: float = 1.0) -> void:
-	if not streams.has(name):
+func play(name: String, vol_scale: float = 1.0, pitch: float = 1.0, bus_override: String = "") -> void:
+	_ensure_ready()
+	if not streams.has(name) or players.is_empty():
 		return
 	var p := players[next_player]
 	next_player = (next_player + 1) % players.size()
 	p.stream = streams[name]
-	p.volume_db = volume_db + linear_to_db(maxf(vol_scale, 0.001))
+	p.bus = bus_override if bus_override != "" else ("Ping" if name in ["scan", "beacon"] else "Effects")
+	p.volume_db = linear_to_db(maxf(vol_scale, 0.001))
 	p.pitch_scale = pitch
+	last_play_name = name
+	last_player = p
+	play_count += 1
 	p.play()

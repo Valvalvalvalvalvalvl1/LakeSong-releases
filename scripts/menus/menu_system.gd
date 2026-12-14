@@ -22,6 +22,30 @@ var speech_volume:
 var sound_volume:
 	get: return host.sound_volume
 	set(value): host.sound_volume = value
+var universal_volume:
+	get: return host.universal_volume
+	set(value): host.universal_volume = value
+var universal_enabled:
+	get: return host.universal_enabled
+	set(value): host.universal_enabled = value
+var music_volume:
+	get: return host.music_volume
+	set(value): host.music_volume = value
+var music_enabled:
+	get: return host.music_enabled
+	set(value): host.music_enabled = value
+var ping_volume:
+	get: return host.ping_volume
+	set(value): host.ping_volume = value
+var ping_enabled:
+	get: return host.ping_enabled
+	set(value): host.ping_enabled = value
+var effects_volume:
+	get: return host.effects_volume
+	set(value): host.effects_volume = value
+var effects_enabled:
+	get: return host.effects_enabled
+	set(value): host.effects_enabled = value
 var announce_amount:
 	get: return host.announce_amount
 	set(value): host.announce_amount = value
@@ -34,6 +58,9 @@ var saturation:
 var fov:
 	get: return host.fov
 	set(value): host.fov = value
+var text_scale:
+	get: return host.text_scale
+	set(value): host.text_scale = value
 var camera_motion:
 	get: return host.camera_motion
 	set(value): host.camera_motion = value
@@ -73,6 +100,12 @@ var hud_label:
 var announce_label:
 	get: return host.announce_label
 	set(value): host.announce_label = value
+var hud_panel:
+	get: return host.hud_panel
+	set(value): host.hud_panel = value
+var announce_panel:
+	get: return host.announce_panel
+	set(value): host.announce_panel = value
 var menu_panel:
 	get: return host.menu_panel
 	set(value): host.menu_panel = value
@@ -145,6 +178,18 @@ var inv_box:
 var menu_buttons:
 	get: return host.menu_buttons
 	set(value): host.menu_buttons = value
+var universal_toggle_button:
+	get: return host.universal_toggle_button
+	set(value): host.universal_toggle_button = value
+var music_toggle_button:
+	get: return host.music_toggle_button
+	set(value): host.music_toggle_button = value
+var ping_toggle_button:
+	get: return host.ping_toggle_button
+	set(value): host.ping_toggle_button = value
+var effects_toggle_button:
+	get: return host.effects_toggle_button
+	set(value): host.effects_toggle_button = value
 var options_return:
 	get: return host.options_return
 	set(value): host.options_return = value
@@ -160,6 +205,17 @@ var options_back_button:
 var help_panel:
 	get: return host.help_panel
 	set(value): host.help_panel = value
+var whats_new_panel:
+	get: return host.whats_new_panel
+	set(value): host.whats_new_panel = value
+var whats_new_box:
+	get: return host.whats_new_box
+	set(value): host.whats_new_box = value
+var version_link_button:
+	get: return host.version_link_button
+	set(value): host.version_link_button = value
+var version_info:
+	get: return host.version_info
 var gps_panel:
 	get: return host.gps_panel
 	set(value): host.gps_panel = value
@@ -279,7 +335,24 @@ func _panel(title: String, scene_path: String, node_name: String) -> Array:
 	panel.name = node_name
 	layer.add_child(panel)
 	panel.set_title(title)
+	panel.clip_contents = true
+	var panel_container = panel.get_node_or_null("Center/Panel") as PanelContainer
+	if panel_container:
+		panel_container.clip_contents = true
+		panel_container.custom_minimum_size = Vector2(720, 0)
+	var scroll_container = panel.get_node_or_null("Center/Panel/Scroll") as ScrollContainer
+	if scroll_container:
+		scroll_container.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		scroll_container.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+		scroll_container.clip_contents = true
+	var title_label = panel.get_node_or_null("Center/Panel/Scroll/Box/Title") as Label
+	if title_label:
+		title_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		title_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		title_label.custom_minimum_size.x = 0
 	var box: VBoxContainer = panel.box
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.clip_contents = true
 	all_boxes.append(box)
 	panel.visible = false
 	return [panel, box]
@@ -288,14 +361,41 @@ func _fit_panel(box: VBoxContainer) -> void:
 	var scroll = box.get_parent() as ScrollContainer
 	if not scroll:
 		return
-	# Manual height: autowrap labels inflate combined minimum size at
-	# narrow widths, which made panels taller than their content.
+	var viewport_size = get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0:
+		viewport_size = Vector2(1280, 720)
+	var panel_width = clampf(viewport_size.x - 64.0, 320.0, 720.0)
+	var scroll_width = panel_width - 56.0
+	var center = scroll.get_parent().get_parent() as Control
+	if center:
+		center.offset_top = 0
+		center.offset_bottom = -110
+	var panel_container = scroll.get_parent() as PanelContainer
+	if panel_container:
+		panel_container.custom_minimum_size = Vector2(panel_width, 0)
+		panel_container.clip_contents = true
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.clip_contents = true
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	box.custom_minimum_size.x = scroll_width
+	for title_child in box.get_children():
+		if title_child is Label:
+			(title_child as Label).autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			(title_child as Label).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			(title_child as Label).custom_minimum_size.x = 0
 	var total = 0.0
 	for child in box.get_children():
 		if _is_dying(child):
 			continue
+		if child is Control:
+			var c = child as Control
+			c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			c.clip_contents = true
+			if c.custom_minimum_size.x > scroll_width:
+				c.custom_minimum_size.x = 0
 		if child is Button:
-			total += 52.0
+			total += maxf(52.0, (child as Button).custom_minimum_size.y)
 		elif child is HSlider:
 			total += 36.0
 		elif child is LineEdit:
@@ -303,18 +403,53 @@ func _fit_panel(box: VBoxContainer) -> void:
 		elif child is RichTextLabel:
 			total += 220.0
 		elif child is Label:
-			total += 44.0
+			var label = child as Label
+			var font_size = label.get_theme_font_size("font_size")
+			var chars = maxi(18, int(scroll_width / maxf(8.0, float(font_size) * 0.52)))
+			var lines = maxi(1, int(ceil(float(label.text.length()) / float(chars))))
+			total += maxf(36.0, float(lines) * float(font_size) * 1.35 + 10.0)
 		else:
 			total += 40.0
 		total += 12.0
-	scroll.custom_minimum_size = Vector2(440, clampf(total, 120.0, 580.0))
+	var max_height = clampf(viewport_size.y - 160.0, 220.0, 560.0)
+	scroll.custom_minimum_size = Vector2(scroll_width, clampf(total, 120.0, max_height))
 
 
-func _button(parent: Container, text: String, callable: Callable, speak_record: bool = true) -> Button:
+# Princeton OIT Write Accessible Code helpers: native Godot controls
+# only; every focusable control exposes AccessKit name/description
+# (name/role/value for screen readers), visible high-contrast focus,
+# and built-in speech speaks only the focused/selected item.
+func _set_accessible(c: Control, acc_name: String, acc_desc: String, live: int = 0) -> void:
+	c.accessibility_name = acc_name
+	c.accessibility_description = acc_desc
+	c.accessibility_live = live
+
+
+func _focus_style() -> StyleBoxFlat:
+	var st = StyleBoxFlat.new()
+	st.bg_color = Color(0.13, 0.17, 0.15, 1.0)
+	st.border_color = Color(1.0, 0.92, 0.35, 1.0)
+	st.set_border_width_all(3)
+	st.set_corner_radius_all(6)
+	st.set_content_margin_all(8)
+	return st
+
+
+func _button(parent: Control, text: String, callable: Callable, speak_record: bool = true) -> Button:
 	var b = Button.new()
 	b.text = text
-	b.custom_minimum_size = Vector2(380, 52)
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.clip_text = false
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.clip_contents = true
+	var button_lines = maxi(1, int(ceil(float(text.length()) / 46.0)))
+	b.custom_minimum_size = Vector2(0, clampf(30.0 + float(button_lines) * 30.0, 52.0, 190.0))
 	b.add_theme_font_size_override("font_size", 24)
+	b.add_theme_color_override("font_color", Color(0.95, 0.96, 0.9))
+	b.add_theme_color_override("font_focus_color", Color(1.0, 1.0, 0.95))
+	b.add_theme_color_override("font_hover_color", Color(1.0, 1.0, 0.95))
+	b.add_theme_stylebox_override("focus", _focus_style())
+	_set_accessible(b, text, "Button. Press Enter or Space to activate.")
 	b.set_meta("speak_record", speak_record)
 	b.pressed.connect(func() -> void: _activate_button(b, callable))
 	b.focus_entered.connect(func() -> void:
@@ -339,6 +474,7 @@ func _speak_button(b: Button) -> void:
 	if last_button_spoken == b:
 		return
 	last_button_spoken = b
+	b.accessibility_name = b.text
 	audio.play("ui_move")
 	speak(b.text, true, bool(b.get_meta("speak_record", true)))
 
@@ -347,25 +483,45 @@ func _label(parent: Container, text: String, size: int = 20) -> Label:
 	var l = Label.new()
 	l.text = text
 	l.add_theme_font_size_override("font_size", size)
-	l.add_theme_color_override("font_color", Color(0.9, 0.91, 0.85))
+	l.add_theme_color_override("font_color", Color(0.93, 0.94, 0.88))
 	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.custom_minimum_size.x = 0
+	l.clip_contents = true
+	_set_accessible(l, text, "Text label.")
 	parent.add_child(l)
 	return l
 
 
-func _slider(parent: Container, text: String, min_v: float, max_v: float, value: float, step: float, callable: Callable) -> HSlider:
-	_label(parent, text)
+func _slider_value_text(s: HSlider) -> String:
+	if str(s.get_meta("value_format", "")) == "percent":
+		return "%d percent" % int(round(s.value * 100.0)) if s.max_value <= 2.0 else "%d percent" % int(round(s.value))
+	if s.step >= 1.0:
+		return str(int(round(s.value)))
+	return "%.2f" % s.value
+
+
+func _slider(parent: Container, text: String, min_v: float, max_v: float, value: float, step: float, callable: Callable, value_format: String = "") -> HSlider:
+	var caption = _label(parent, text)
 	var s = HSlider.new()
 	s.min_value = min_v
 	s.max_value = max_v
 	s.step = step
 	s.value = value
-	s.custom_minimum_size = Vector2(380, 36)
+	s.custom_minimum_size = Vector2(0, 36)
+	s.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	s.set_meta("focus_label", text)
-	s.value_changed.connect(callable)
+	s.set_meta("value_format", value_format)
+	_set_accessible(s, text, "Slider. Value %s. Left and Right arrow keys adjust." % _slider_value_text(s))
+	caption.accessibility_description = "Label for the %s slider." % text
+	s.value_changed.connect(func(v: float) -> void:
+		callable.call(v)
+		s.accessibility_description = "Slider. Value %s. Left and Right arrow keys adjust." % _slider_value_text(s)
+		if s.has_focus():
+			speak("%s Value %s." % [text, _slider_value_text(s)]))
 	s.focus_entered.connect(func() -> void:
 		_record_intended(_panel_of(s), s)
-		speak(text))
+		speak("%s Value %s. Left and Right arrow keys adjust." % [text, _slider_value_text(s)]))
 	parent.add_child(s)
 	return s
 
@@ -549,40 +705,64 @@ func _activate_button(b: Button, callable: Callable) -> void:
 		_focus_guard()
 
 
-func _tag_line_edit(le: LineEdit, label: String) -> void:
+func _tag_line_edit(le: LineEdit, label: String, instructions: String = "Type to edit. Enter submits. Escape closes this menu one level.") -> void:
 	le.set_meta("focus_label", label)
+	le.set_meta("focus_instructions", instructions)
+	_set_accessible(le, label, "Text field. " + instructions)
 	le.focus_entered.connect(func() -> void:
 		_record_intended(_panel_of(le), le)
-		speak(label))
+		var current = le.text.strip_edges()
+		if current != "":
+			speak("%s Current value: %s. %s" % [label, current, instructions])
+		else:
+			speak("%s Empty. %s" % [label, instructions]))
 
 
 func _build_ui() -> void:
 	var hud_layer = CanvasLayer.new()
 	add_child(hud_layer)
+	var hud_style = StyleBoxFlat.new()
+	hud_style.bg_color = Color(0.05, 0.08, 0.07, 0.88)
+	hud_style.set_corner_radius_all(8)
+	hud_style.set_content_margin_all(10)
+	hud_panel = PanelContainer.new()
+	hud_panel.name = "HudPanel"
+	hud_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+	hud_panel.position = Vector2(14, 10)
+	hud_panel.size = Vector2(760, 54)
+	hud_panel.custom_minimum_size = Vector2(320, 44)
+	hud_panel.add_theme_stylebox_override("panel", hud_style)
+	hud_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_layer.add_child(hud_panel)
 	hud_label = Label.new()
-	hud_label.set_anchors_preset(Control.PRESET_TOP_LEFT)
-	hud_label.position = Vector2(18, 12)
+	hud_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	hud_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	hud_label.clip_contents = true
 	hud_label.add_theme_font_size_override("font_size", 22)
-	hud_label.add_theme_color_override("font_color", Color(0.96, 0.96, 0.9))
-	hud_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.7))
-	hud_label.add_theme_constant_override("shadow_offset_x", 2)
-	hud_label.add_theme_constant_override("shadow_offset_y", 2)
-	hud_layer.add_child(hud_label)
+	hud_label.add_theme_color_override("font_color", Color(0.97, 0.97, 0.92))
+	_set_accessible(hud_label, "Status readout.", "Current status text. Use the status key for a spoken readout.")
+	hud_panel.add_child(hud_label)
+	announce_panel = PanelContainer.new()
+	announce_panel.name = "AnnouncementPanel"
+	announce_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	announce_panel.position = Vector2(14, -92)
+	announce_panel.size = Vector2(820, 78)
+	announce_panel.custom_minimum_size = Vector2(320, 54)
+	announce_panel.add_theme_stylebox_override("panel", hud_style.duplicate())
+	announce_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	hud_layer.add_child(announce_panel)
 	announce_label = Label.new()
-	announce_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	announce_label.position = Vector2(18, -64)
-	announce_label.size = Vector2(1100, 52)
+	announce_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	announce_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	announce_label.add_theme_font_size_override("font_size", 24)
-	announce_label.add_theme_color_override("font_color", Color(0.97, 0.96, 0.9))
-	announce_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
-	announce_label.add_theme_constant_override("shadow_offset_x", 2)
-	announce_label.add_theme_constant_override("shadow_offset_y", 2)
+	announce_label.add_theme_color_override("font_color", Color(0.97, 0.97, 0.92))
 	announce_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hud_layer.add_child(announce_label)
-
+	announce_label.clip_contents = true
+	_set_accessible(announce_label, "Announcement.", "Most recent announcement. Updated once per announcement, not repeated.", 1)
+	announce_panel.add_child(announce_label)
 	var m = _panel("LakeSong", "res://scenes/menus/main_menu_panel.tscn", "MainMenuPanel")
 	menu_panel = m[0]
-	_label(m[1], "A shared clearing for blind and visual players.")
+	_label(m[1], "Shared clearing for blind and visual players.")
 	menu_buttons.append(_button(m[1], "New Game.", func() -> void: start_host()))
 	menu_buttons.append(_button(m[1], "Join Game.", func() -> void: show_panel(join_panel)))
 	menu_buttons.append(_button(m[1], "Options.", func() -> void: _open_options(menu_panel)))
@@ -590,38 +770,67 @@ func _build_ui() -> void:
 	menu_buttons.append(help_menu_button)
 	menu_buttons.append(_button(m[1], "Exit game.", func() -> void: _quit_clean(0)))
 	_label(m[1], "Arrow keys move between buttons. Enter selects.", 17)
+	# Version/build link: bottom-right of the main menu screen, outside
+	# the centered panel and clear of the bottom-left announcement.
+	# It is added after the centered entries so panel entry order is
+	# New Game, Join Game, Options, Help, Exit game, version link:
+	# Down from Exit game reaches it and Up returns to Exit game.
+	version_link_button = _button(menu_panel, version_info.display_text(), func() -> void: _open_whats_new())
+	version_link_button.name = "VersionLink"
+	version_link_button.custom_minimum_size = Vector2(342, 46)
+	version_link_button.set_anchors_preset(Control.PRESET_BOTTOM_RIGHT)
+	version_link_button.offset_left = -360
+	version_link_button.offset_top = -64
+	version_link_button.offset_right = -18
+	version_link_button.offset_bottom = -18
+	version_link_button.grow_horizontal = Control.GROW_DIRECTION_BEGIN
+	version_link_button.grow_vertical = Control.GROW_DIRECTION_BEGIN
+	version_link_button.alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	version_link_button.add_theme_font_size_override("font_size", 20)
+	var link_normal = StyleBoxFlat.new()
+	link_normal.bg_color = Color(0.08, 0.11, 0.1, 0.72)
+	link_normal.set_corner_radius_all(6)
+	link_normal.set_content_margin_all(8)
+	version_link_button.add_theme_stylebox_override("normal", link_normal)
+	version_link_button.add_theme_stylebox_override("hover", link_normal)
+	version_link_button.add_theme_stylebox_override("pressed", link_normal)
+	_set_accessible(version_link_button, version_info.accessible_name(), version_info.accessible_description())
+	menu_buttons.append(version_link_button)
 
 	var j = _panel("Join Game", "res://scenes/menus/join_panel.tscn", "JoinPanel")
 	join_panel = j[0]
 	_label(j[1], "Host address.")
 	ip_input = LineEdit.new()
 	ip_input.text = "127.0.0.1"
-	ip_input.custom_minimum_size = Vector2(380, 48)
+	ip_input.custom_minimum_size = Vector2(0, 48)
 	ip_input.add_theme_font_size_override("font_size", 24)
-	_tag_line_edit(ip_input, "Host address.")
+	_tag_line_edit(ip_input, "Host address.", "Type the host LAN address, for example 192.168.1.20. Enter joins by address. Escape returns to the main menu.")
 	ip_input.text_submitted.connect(func(_t: String) -> void: _submit_join_address())
 	j[1].add_child(ip_input)
 	_label(j[1], "Port.")
 	port_input = LineEdit.new()
 	port_input.text = str(DEFAULT_PORT)
-	port_input.custom_minimum_size = Vector2(380, 48)
+	port_input.custom_minimum_size = Vector2(0, 48)
 	port_input.add_theme_font_size_override("font_size", 24)
-	_tag_line_edit(port_input, "Port.")
+	_tag_line_edit(port_input, "Port.", "Type a port from 1 to 65535. The LakeSong port is 47770. Enter joins by address. Escape returns to the main menu.")
 	port_input.text_submitted.connect(func(_t: String) -> void: _submit_join_address())
 	j[1].add_child(port_input)
-	join_status_label = _label(j[1], "Enter the host LAN PIN, then choose Join with PIN. Cancel Join or Escape returns to the main menu.", 17)
+	join_status_label = _label(j[1], "Enter host PIN, then Join with PIN. Escape returns.", 17)
+	join_status_label.accessibility_live = 1
+	join_status_label.accessibility_name = "Join status."
+	join_status_label.accessibility_description = join_status_label.text
 	_label(j[1], "LAN PIN.")
 	pin_input = LineEdit.new()
 	pin_input.placeholder_text = "6-digit PIN"
 	pin_input.max_length = 6
-	pin_input.custom_minimum_size = Vector2(380, 48)
+	pin_input.custom_minimum_size = Vector2(0, 48)
 	pin_input.add_theme_font_size_override("font_size", 24)
-	_tag_line_edit(pin_input, "LAN PIN.")
+	_tag_line_edit(pin_input, "LAN PIN.", "Type the 6-digit PIN shown by the host. Enter joins with PIN. Escape returns to the main menu.")
 	pin_input.text_submitted.connect(func(_t: String) -> void: _submit_join_pin())
 	j[1].add_child(pin_input)
 	join_pin_button = _button(j[1], "Join with PIN.", func() -> void:
 		start_pin_search(pin_input.text.strip_edges()))
-	_label(j[1], "Manual fallback if discovery is blocked: host address and port, with the same PIN.", 17)
+	_label(j[1], "Fallback: host address, port, same PIN.", 17)
 	join_button = _button(j[1], "Join by Address.", func() -> void:
 		start_join(ip_input.text.strip_edges(), int(port_input.text), pin_input.text.strip_edges()))
 	join_cancel_button = _button(j[1], "Cancel Join (Escape).", func() -> void: cancel_join())
@@ -633,14 +842,59 @@ func _build_ui() -> void:
 		_apply_settings())
 	_slider(o[1], "Speech volume.", 0, 100, speech_volume, 5, func(v: float) -> void:
 		speech_volume = v
-		_apply_settings())
-	_slider(o[1], "Sound volume.", 0.0, 1.0, sound_volume, 0.05, func(v: float) -> void:
-		sound_volume = v
-		_apply_settings())
+		_apply_settings(), "percent")
 	_button(o[1], "Announcement amount.", func() -> void:
 		announce_amount = (announce_amount + 1) % 3
 		_apply_settings()
 		speak("Announcement amount: %s." % ["minimal", "normal", "verbose"][announce_amount]))
+	_slider(o[1], "Universal volume.", 0.0, 1.0, universal_volume, 0.05, func(v: float) -> void:
+		universal_volume = v
+		_apply_settings(), "percent")
+	universal_toggle_button = _button(o[1], "Universal: On." if universal_enabled else "Universal: Off.", func() -> void:
+		universal_enabled = not universal_enabled
+		universal_toggle_button.text = "Universal: On." if universal_enabled else "Universal: Off."
+		universal_toggle_button.accessibility_name = universal_toggle_button.text
+		_apply_settings()
+		speak("Universal audio %s. Speech is separate." % ("on" if universal_enabled else "off")))
+	_slider(o[1], "Music volume.", 0.0, 1.0, music_volume, 0.05, func(v: float) -> void:
+		music_volume = v
+		_apply_settings(), "percent")
+	music_toggle_button = _button(o[1], "Music: On." if music_enabled else "Music: Off.", func() -> void:
+		music_enabled = not music_enabled
+		music_toggle_button.text = "Music: On." if music_enabled else "Music: Off."
+		music_toggle_button.accessibility_name = music_toggle_button.text
+		_apply_settings()
+		speak("Music %s." % ("on" if music_enabled else "off")))
+	_slider(o[1], "Ping volume.", 0.0, 1.0, ping_volume, 0.05, func(v: float) -> void:
+		ping_volume = v
+		_apply_settings(), "percent")
+	ping_toggle_button = _button(o[1], "Ping: On." if ping_enabled else "Ping: Off.", func() -> void:
+		ping_enabled = not ping_enabled
+		ping_toggle_button.text = "Ping: On." if ping_enabled else "Ping: Off."
+		ping_toggle_button.accessibility_name = ping_toggle_button.text
+		_apply_settings()
+		speak("Ping %s." % ("on" if ping_enabled else "off")))
+	_slider(o[1], "Effects volume.", 0.0, 1.0, effects_volume, 0.05, func(v: float) -> void:
+		effects_volume = v
+		_apply_settings(), "percent")
+	effects_toggle_button = _button(o[1], "Effects: On." if effects_enabled else "Effects: Off.", func() -> void:
+		effects_enabled = not effects_enabled
+		effects_toggle_button.text = "Effects: On." if effects_enabled else "Effects: Off."
+		effects_toggle_button.accessibility_name = effects_toggle_button.text
+		_apply_settings()
+		speak("Effects %s." % ("on" if effects_enabled else "off")))
+	var test_sound_button = _button(o[1], "Test sound.", func() -> void:
+		audio.play("test_sound")
+		speak("Test sound. Universal %d percent, Effects %d percent." % [int(round(universal_volume * 100.0)), int(round(effects_volume * 100.0))]))
+	_set_accessible(test_sound_button, "Test sound.", "Button. Plays a short two-tone procedural sound through Universal and Effects volume.")
+	var test_ping_button = _button(o[1], "Test ping.", func() -> void:
+		audio.play("scan")
+		speak("Test ping. Universal %d percent, Ping %d percent." % [int(round(universal_volume * 100.0)), int(round(ping_volume * 100.0))]))
+	_set_accessible(test_ping_button, "Test ping.", "Button. Plays sonar ping through Universal and Ping volume.")
+	var test_music_button = _button(o[1], "Test music.", func() -> void:
+		audio.play("success", 1.0, 1.0, "Music")
+		speak("Test music cue. Music loop uses Universal and Music volume."))
+	_set_accessible(test_music_button, "Test music.", "Button. Music loop is playing through Universal and Music volume; this speaks current setting.")
 	_slider(o[1], "Brightness.", 0.7, 1.3, brightness, 0.05, func(v: float) -> void:
 		brightness = v
 		_apply_settings())
@@ -650,6 +904,9 @@ func _build_ui() -> void:
 	_slider(o[1], "Field of view.", 55, 90, fov, 1, func(v: float) -> void:
 		fov = v
 		_apply_settings())
+	_slider(o[1], "Text size.", 0.8, 1.6, text_scale, 0.1, func(v: float) -> void:
+		text_scale = v
+		_apply_settings(), "percent")
 	_button(o[1], "Camera motion.", func() -> void:
 		camera_motion = not camera_motion
 		_apply_settings()
@@ -678,7 +935,7 @@ func _build_ui() -> void:
 		"restore_focus": func(box: VBoxContainer, panel: Control, wanted: String, wanted_index: int) -> void: _restore_focus(box, panel, wanted, wanted_index),
 		"focused_text": func(box: VBoxContainer) -> String: return _focused_text(box),
 		"focused_index": func(panel: Control) -> int: return _focused_entry_index(panel),
-		"tag_line_edit": func(le: LineEdit, label: String) -> void: _tag_line_edit(le, label),
+		"tag_line_edit": func(le: LineEdit, label: String, instructions: String = "Type to edit. Enter submits. Escape closes this menu one level.") -> void: _tag_line_edit(le, label, instructions),
 		"speak": func(text: String) -> void: speak(text),
 		"play_error": func() -> void: audio.play("error"),
 	})
@@ -703,15 +960,20 @@ func _build_ui() -> void:
 	var c = _panel("Chat", "res://scenes/menus/chat_panel.tscn", "ChatPanel")
 	chat_panel = c[0]
 	chat_log = RichTextLabel.new()
-	chat_log.custom_minimum_size = Vector2(420, 220)
+	chat_log.custom_minimum_size = Vector2(0, 220)
+	chat_log.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	chat_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	chat_log.clip_contents = true
 	chat_log.add_theme_font_size_override("normal_font_size", 20)
 	chat_log.scroll_following = true
+	_set_accessible(chat_log, "Chat log.", "Recent chat messages. New messages are announced once when received.")
 	c[1].add_child(chat_log)
 	chat_input = LineEdit.new()
 	chat_input.placeholder_text = "Type a message, then Enter."
-	chat_input.custom_minimum_size = Vector2(420, 48)
+	chat_input.custom_minimum_size = Vector2(0, 48)
+	chat_input.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	chat_input.add_theme_font_size_override("font_size", 22)
-	_tag_line_edit(chat_input, "Chat message.")
+	_tag_line_edit(chat_input, "Chat message.", "Type a message. Enter sends it. Escape closes chat.")
 	chat_input.text_submitted.connect(_on_chat_submitted)
 	c[1].add_child(chat_input)
 	_button(c[1], "Close chat (Escape).", func() -> void: hide_panels())
@@ -730,20 +992,49 @@ func _build_ui() -> void:
 	log_panel = lg[0]
 	log_box = lg[1]
 
+	var wn = _panel(version_info.WHATS_NEW_TITLE, "res://scenes/menus/whats_new_panel.tscn", "WhatsNewPanel")
+	whats_new_panel = wn[0]
+	whats_new_box = wn[1]
+	_build_whats_new()
+
 
 func _fit_all_panels() -> void:
+	var viewport_size = get_viewport().get_visible_rect().size
+	if viewport_size.x > 0:
+		if hud_panel:
+			var hud_width = clampf(viewport_size.x - 28.0, 280.0, 760.0)
+			hud_panel.set_anchors_preset(Control.PRESET_TOP_LEFT)
+			hud_panel.offset_left = 14
+			hud_panel.offset_top = 10
+			hud_panel.offset_right = 14 + hud_width
+			hud_panel.offset_bottom = 64
+			hud_panel.clip_contents = true
+		if announce_panel:
+			# Reserve bottom-right space for the version link at every
+			# text size; announcement wraps in the remaining width.
+			var announce_width = clampf(viewport_size.x - 388.0, 280.0, 820.0)
+			announce_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+			announce_panel.offset_left = 14
+			announce_panel.offset_top = -98
+			announce_panel.offset_right = 14 + announce_width
+			announce_panel.offset_bottom = -14
+			announce_panel.clip_contents = true
 	for box in all_boxes:
 		_fit_panel(box)
 
 
 func all_panels() -> Array:
-	return [menu_panel, join_panel, options_panel, keybind_panel, pause_panel, fire_panel, inv_panel, chat_panel, help_panel, gps_panel, log_panel]
+	return [menu_panel, join_panel, options_panel, keybind_panel, pause_panel, fire_panel, inv_panel, chat_panel, help_panel, gps_panel, log_panel, whats_new_panel]
 
 
 func hide_panels() -> void:
 	for p in all_panels():
 		if p:
 			p.visible = false
+	if announce_panel:
+		announce_panel.visible = true
+	if hud_panel:
+		hud_panel.visible = in_game
 	if in_game:
 		get_viewport().gui_release_focus()
 
@@ -754,11 +1045,47 @@ func show_panel(panel: Control) -> void:
 	hide_panels()
 	last_button_spoken = null
 	panel.visible = true
+	if announce_panel:
+		# Announcement backing never overlaps an open menu panel.
+		# It remains visible on the main menu and in gameplay.
+		announce_panel.visible = panel == menu_panel
+	if hud_panel:
+		hud_panel.visible = false
+	_fit_all_panels()
+	_sync_panel_accessibility(panel)
 	# First live button (chat: the message field). Dying buttons from a
 	# just-rebuilt panel are excluded, so focus can never land on a
 	# control that is about to be freed.
 	_focus_entry(panel, _default_entry(panel), suppress)
 	_focus_guard()
+
+
+func _build_whats_new() -> void:
+	_label(whats_new_box, version_info.display_text(), 20)
+	for entry in version_info.whats_new_entries():
+		var entry_button = _button(whats_new_box, entry, func(e: String = entry) -> void: speak(e))
+		entry_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		entry_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		entry_button.custom_minimum_size = Vector2(0, maxf(76.0, entry_button.custom_minimum_size.y))
+		entry_button.add_theme_font_size_override("font_size", 20)
+		_set_accessible(entry_button, entry, "What's new entry. Press Enter or Space to hear this entry.")
+	var close_button = _button(whats_new_box, "Close what's new (Escape).", func() -> void: _close_whats_new())
+	_set_accessible(close_button, close_button.text, "Button. Press Enter or Space to close What's new and return focus to the version link.")
+
+
+func _open_whats_new() -> void:
+	# Announce the popup title/version only; entries are selectable
+	# one at a time and are not read automatically as a whole screen.
+	suppress_next_button_speech = true
+	show_panel(whats_new_panel)
+	speak("%s. %s" % [version_info.WHATS_NEW_TITLE, version_info.display_text()])
+
+
+func _close_whats_new() -> void:
+	show_panel(menu_panel)
+	if version_link_button != null:
+		_focus_entry(menu_panel, version_link_button, true)
+		speak(version_link_button.text)
 
 
 func _open_options(from_panel: Control) -> void:
@@ -772,6 +1099,7 @@ func _open_options(from_panel: Control) -> void:
 			options_return_index = _panel_entries(from_panel).find(owner)
 	if options_back_button:
 		options_back_button.text = "Back to pause menu (Escape)." if from_panel == pause_panel else "Back to main menu (Escape)."
+		options_back_button.accessibility_name = options_back_button.text
 	show_panel(options_panel)
 
 
@@ -875,6 +1203,11 @@ func return_to_menu(message: String, focus_index: int = 1) -> void:
 	hide_panels()
 	last_button_spoken = null
 	menu_panel.visible = true
+	if announce_panel:
+		announce_panel.visible = true
+	if hud_panel:
+		hud_panel.visible = false
+	_fit_all_panels()
 	if menu_buttons.size() > focus_index:
 		_focus_entry(menu_panel, menu_buttons[focus_index], true)
 	_focus_guard()
@@ -921,22 +1254,43 @@ func _build_help() -> void:
 		"GPS: %s key. Choose camp, lake shore, forest edge, stone outcrop, or partner." % k.call("gps"),
 		"Spoken map: %s key." % k.call("spoken_map"),
 		"Announcement log: %s key. Entries are selectable one at a time." % k.call("announcement_log"),
-		"Repeat last announcement: %s key. Stop current speech: %s key (temporary, next announcement still speaks). Speech on or off permanently: Options, Speech: On or Speech: Off." % [k.call("repeat_announcement"), k.call("stop_speech")],
+		"Repeat last announcement: %s key." % k.call("repeat_announcement"),
+		"Stop current speech: %s key. Temporary only." % k.call("stop_speech"),
+		"Speech On/Off: Options, Speech: On or Off.",
 		"Inventory and crafting: %s key. Crafting is done in the inventory screen." % k.call("inventory"),
 		"Status readout: %s key. Camp direction: %s key. Partner direction: %s key." % [k.call("status"), k.call("camp_direction"), k.call("partner_direction")],
 		"Partner beacon on or off: %s key." % k.call("partner_beacon"),
 		"Place block: %s key. Remove placed block: %s key. Change selected block: %s key." % [k.call("place_block"), k.call("remove_block"), k.call("change_block")],
-		"Chat: %s key opens chat in game. Enter key activates the selected menu item and submits text fields. Escape key only closes the open menu one level; in game with no menu open, Escape opens the pause menu with Save game and Save and exit to menu; at the main menu, Escape does nothing." % k.call("chat"),
+		"Chat: %s key opens chat in game." % k.call("chat"),
+		"Enter activates selected item or submits text.",
+		"Escape key closes one menu level. In game, Escape opens pause (Options, Save, exit). At main menu, Escape does nothing.",
 		"Help: %s key only opens help, or closes help when help is open. In text fields, that key types its letter and does nothing else." % k.call("help"),
-		"Keybind settings: Options, Keybind settings. Select an action, then press the new key; Escape cancels capture. Escape, Enter, Space, and Tab are reserved menu keys and cannot be assigned to another action. If a key is already used, the two actions swap keys so no action is unbound. Save keybind settings saves named profiles on this device; profiles can be loaded, overwritten, and deleted in Keybind settings. Reset keybinds to defaults does not delete saved profiles.",
-		"Menus: Up and Down arrow keys and Tab move selection one step at a time. Left and Right arrow keys adjust a focused slider; in game they turn. Enter or Space activates the selected item. Only the selected item is spoken. If menu focus is ever lost, the next key first restores selection, then does only that key's stated job; Enter or Space used for recovery does not also activate. No mouse is needed.",
-		"Join Game: Cancel Join (Escape) button or Escape key closes the join menu, cancelling joining or connecting, and returns to the main menu.",
-		"LAN play: one instance per computer on the same network. Host chooses New Game and hears the LAN address, port, and 6-digit LAN PIN. Partner chooses Join Game, enters the PIN, and chooses Join with PIN. Status key %s repeats the host address and PIN." % k.call("status"),
-		"Firewall: allow LakeSong on private networks. Discovery uses UDP port 47771 and the game uses TCP port 47770. If discovery is blocked, Join by Address uses the host LAN address, port, and PIN.",
-		"Cooking sound: while soup cooks, boiling water at the campfire bubbles slowly at first and gradually faster as the soup nears done, then stops when cooking completes or is cancelled. Sound volume controls it; Speech Off and Stop current speech do not silence it.",
-		"Water: fill the jug or the pot at the lake shore with %s. A full jug can add water to a pot already on the campfire. The pot can be emptied or removed from the campfire menu." % k.call("interact"),
-		"Rocks and trees are solid. The player steps up onto low rocks and placed blocks, slides along trunks, bushes, and the campfire, and is moved clear automatically if a save or a placed block ever overlaps the player. No key is needed for recovery.",
-		"Crash log: recent action names only, with no chat text, PIN, or addresses, are kept in the LakeSong user folder as lakesong_crash_log.txt. If the game closes unexpectedly, that file holds the last actions before the close.",
+		"Keybinds: Options, Keybind settings. Select action, press new key. Escape cancels.",
+		"Reserved keys: Escape, Enter, Space, Tab.",
+		"Used key: actions swap keys; none is unbound.",
+		"Save keybind settings: named profiles on this device. Load, overwrite, or delete profiles there.",
+		"Reset keybinds to defaults keeps saved profiles.",
+		"Accessibility: only selected item is spoken, never whole screen.",
+		"Menus have titles. Controls speak name and value/state. Focus has a bright outline.",
+		"Options: Text size, Speech On/Off, Camera motion. Escape returns focus.",
+		"Version link: bottom right of main menu. Down from Exit game reaches it; Up returns.",
+		"Tab/Shift+Tab include version link. Enter/Space opens What's new. Escape/Close returns focus.",
+		"Menus: Up/Down and Tab move selection. Left/Right adjust sliders; in game they turn.",
+		"Enter/Space activates selected item. Only selected item is spoken.",
+		"If focus is lost, next key restores it. Recovery Enter/Space does not activate. No mouse needed.",
+		"Join Game: Cancel Join or Escape cancels and returns to main menu.",
+		"LAN: one instance per computer, same network.",
+		"Host: New Game. Hear LAN address, port, 6-digit PIN.",
+		"Partner: Join Game, enter PIN, Join with PIN. Status %s repeats address/PIN." % k.call("status"),
+		"Firewall: allow LakeSong on private networks. UDP 47771 discovery; TCP 47770 game.",
+		"If discovery is blocked, use Join by Address with address, port, PIN.",
+		"Cooking sound: boiling water bubbles gradually faster as soup nears done, then stop.",
+		"Sound volume controls boiling. Speech Off/stop does not silence it.",
+		"Water: fill jug or pot at lake with %s." % k.call("interact"),
+		"Full jug adds water to pot on campfire. Empty/remove pot in campfire menu.",
+		"Rocks/trees are solid. Step onto low rocks/blocks; slide along solids.",
+		"If overlap occurs, player is moved clear automatically. No recovery key needed.",
+		"Crash log: lakesong_crash_log.txt in user folder. Action names only; no chat/PIN/addresses.",
 	]
 	for entry in entries:
 		_button(help_box, entry, func(e: String = entry) -> void: speak(e))
@@ -995,12 +1349,35 @@ func _focused_entry_index(panel: Control) -> int:
 	return _panel_entries(panel).find(owner)
 
 
+func _sync_panel_accessibility(panel: Control) -> void:
+	# Keep AccessKit names in sync with dynamic labels (speech toggle,
+	# help/stop keys, inventory have/need, campfire state, keybinds)
+	# and set a logical Tab chain in entry order, contained in panel.
+	var entries = _panel_entries(panel)
+	for i in entries.size():
+		var e = entries[i] as Control
+		if e is Button:
+			e.accessibility_name = (e as Button).text
+		elif e is HSlider:
+			e.accessibility_name = str(e.get_meta("focus_label", e.name))
+			e.accessibility_description = "Slider. Value %s. Left and Right arrow keys adjust." % _slider_value_text(e as HSlider)
+		elif e is LineEdit:
+			e.accessibility_name = str(e.get_meta("focus_label", e.name))
+		var prev = entries[(i - 1 + entries.size()) % entries.size()] as Control
+		var nxt = entries[(i + 1) % entries.size()] as Control
+		e.focus_previous = e.get_path_to(prev)
+		e.focus_next = e.get_path_to(nxt)
+		e.focus_neighbor_top = e.get_path_to(prev)
+		e.focus_neighbor_bottom = e.get_path_to(nxt)
+
+
 func _restore_focus(box: VBoxContainer, panel: Control, wanted: String, wanted_index: int = -1) -> void:
 	# Synchronous restore to the live replacement entry. The old
 	# deferred version could grab the queued-for-deletion button with
 	# the same text; when it freed a frame later, focus became null
 	# and keyboard access to the menu was lost until a mouse click.
 	_fit_panel(box)
+	_sync_panel_accessibility(panel)
 	if not panel.visible:
 		return
 	if wanted == "" and focus_intended_panel == panel:

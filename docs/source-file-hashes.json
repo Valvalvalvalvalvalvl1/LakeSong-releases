@@ -1,0 +1,558 @@
+{
+ "README.md": {
+  "sha256": "4a6269ed7c2ff752559ea448f0fb2de02c209448ca31d1a65df472699512ef8e",
+  "size": 29143
+ },
+ "TEST_REPORT.md": {
+  "sha256": "f03cc7ebc2f7bbd8b5af87a5b8b851106c9b134fb7654843f01a5815832d4a94",
+  "size": 69559
+ },
+ "docs/github-naming.md": {
+  "sha256": "f6b678243631a2e8b6c8956291d89b042eba61cdd5838adb1cde2b64d94e0ea3",
+  "size": 5781
+ },
+ "docs/release-notes-v0.8.0.md": {
+  "sha256": "f3566a3cc20afba3ea0916234bc68dda12c91e8b129a5321f76e4a6310b88aa6",
+  "size": 3983
+ },
+ "docs/release-notes-v2026.12.14.6.md": {
+  "sha256": "ce8ad962593216ba0ce8e1f55df756d4a9c51c7e1c206f8b6ef67ce2d407b339",
+  "size": 2515
+ },
+ "docs/release-notes-v2026.12.14.7.md": {
+  "sha256": "d6f98f44b85cbee9bfcd221c3cbcfbbd746a1398db9ad3b3b3f4878e7434bcc0",
+  "size": 3354
+ },
+ "export.log": {
+  "sha256": "7ae7b2059aa2dc7063b39ae303cfe5017329d37b2004a1e621aafc02593020f3",
+  "size": 15334
+ },
+ "export_presets.cfg": {
+  "sha256": "2e1a03b6bc84220f8f31cdb5ffe57b6f0cd9f537040983782d49edaf6888cb2b",
+  "size": 1584
+ },
+ "project.godot": {
+  "sha256": "c1b835c9ff4cf4ab841403c9e3d6e460a5d396b1b7586f6b115c7f13cf31ab14",
+  "size": 817
+ },
+ "scenes/main.tscn": {
+  "sha256": "f6ee383331c8488b6e02f69a509348db3fbd5e9cce2d42824ab539ebf97b6d46",
+  "size": 188
+ },
+ "scenes/menus/announcement_log_panel.tscn": {
+  "sha256": "94c29f067ada5341630f6e9ba7b232114f211307529749ce8d637a51ee11869b",
+  "size": 1576
+ },
+ "scenes/menus/campfire_panel.tscn": {
+  "sha256": "a4f16918b356f8d5a71f61cb918e44f64ca653d291eb83c98097ab5be93b330f",
+  "size": 1553
+ },
+ "scenes/menus/chat_panel.tscn": {
+  "sha256": "12856eb04085ff835f3807d21dc58b617b26b8a8f99726c8f4616f78267948a4",
+  "size": 1541
+ },
+ "scenes/menus/gps_panel.tscn": {
+  "sha256": "d4b9b842e9c7b7737416a56549189b8c11f2801f95ff79ecef799810d79ad12e",
+  "size": 1538
+ },
+ "scenes/menus/help_panel.tscn": {
+  "sha256": "aece2e9aeef6e2522a2a794d1f2bde209cbe0cf1b12df1abb5e23b108655c5ba",
+  "size": 1541
+ },
+ "scenes/menus/inventory_panel.tscn": {
+  "sha256": "4f7f188fa9717710b2a96d46a5e2fb3e45c02408b52548afe271437198cb4360",
+  "size": 1563
+ },
+ "scenes/menus/join_panel.tscn": {
+  "sha256": "371e104aa77d2478336729738d2998b48fc77d5c32b185bda245f57403979997",
+  "size": 1546
+ },
+ "scenes/menus/keybind_settings_panel.tscn": {
+  "sha256": "968dd4ec479ba5dae471f650384ce99e452314c16dae92a474b0e219df641f21",
+  "size": 1602
+ },
+ "scenes/menus/main_menu_panel.tscn": {
+  "sha256": "856adfebde83a99b576122a127263539ca02678e8ab2d670dfbf1d5b376a2ef4",
+  "size": 1554
+ },
+ "scenes/menus/options_panel.tscn": {
+  "sha256": "4bd57e4eee0a1de271ce47482921b8f3c095e1905926dfbe8f1a35cf9bb87735",
+  "size": 1550
+ },
+ "scenes/menus/pause_panel.tscn": {
+  "sha256": "4990b647611594fe67b602c67811ca2bacf42bdb32efca86b82723f9dab509db",
+  "size": 1545
+ },
+ "scenes/menus/whats_new_panel.tscn": {
+  "sha256": "57638ab26a06661a15a0dbce014ecb1697d7269b2dfd6f232e683618a03a168a",
+  "size": 1571
+ },
+ "screenshots/camp.png": {
+  "sha256": "aff7f0e8192bcc052e99315f7eb477c208b533d1f4bd3a996b6b6a3b2c612d41",
+  "size": 191957
+ },
+ "screenshots/camp.png.import": {
+  "sha256": "136a1c92983c2d840ef521a6faddc8c077ad4eaf9dc52398b183469fcbb4fab1",
+  "size": 926
+ },
+ "screenshots/clearing.png": {
+  "sha256": "aff7f0e8192bcc052e99315f7eb477c208b533d1f4bd3a996b6b6a3b2c612d41",
+  "size": 191957
+ },
+ "screenshots/clearing.png.import": {
+  "sha256": "1e77fe67f6b12c5679e4416aa5476b47fa5bf54db0692e2fdd15d2d2dad73903",
+  "size": 940
+ },
+ "screenshots/forest.png": {
+  "sha256": "368ac7463f9d8ee80188dd27faabb1807841444027a37c775e35984d7ac54b43",
+  "size": 195598
+ },
+ "screenshots/forest.png.import": {
+  "sha256": "55a329efa4d122c6f0a94516219c024884c6aaeb7605549efa521800ba470fb5",
+  "size": 934
+ },
+ "screenshots/help.png": {
+  "sha256": "2a9ba4ba984109370741dbe273b71532fadb264c62a39cc4e2b0ef168d26b543",
+  "size": 181127
+ },
+ "screenshots/help.png.import": {
+  "sha256": "26d5be1a841c6a78446da290ce3955beab5f86cad3f089008a99b2a8e86c0a97",
+  "size": 928
+ },
+ "screenshots/help_160.png": {
+  "sha256": "f9a4ce2c39037bcaf7b8ef086cb52abe21dd5ed426ff62364a67ac987a2634f7",
+  "size": 159912
+ },
+ "screenshots/help_160.png.import": {
+  "sha256": "9fd61d9f5ce1c241476c0bc8e733037db7ca21b9a38445aacfc8aba7869673ba",
+  "size": 940
+ },
+ "screenshots/lake.png": {
+  "sha256": "b3f779abee64590dbb0153eb215e5845f423734d3a820ba4552a70aaa4a122e8",
+  "size": 140932
+ },
+ "screenshots/lake.png.import": {
+  "sha256": "c71c0fa9778c74721a55c45ad9a8c6299ab9ea90ee07484a03cb7b7cc0befdb8",
+  "size": 928
+ },
+ "screenshots/menu.png": {
+  "sha256": "9b9d8c4dee5555a70743f198dc02f0718dd4d4571c8956562afe7a0ec80f4600",
+  "size": 158454
+ },
+ "screenshots/menu.png.import": {
+  "sha256": "38fbbee600b629ddf6786e26c55e79e11f8bfcebf2201e6290488a96f8a9e214",
+  "size": 928
+ },
+ "screenshots/menu_160.png": {
+  "sha256": "76d3413a42ccd0ab371162c9dea80d19d5c6aea568096649442fa103b10fe75f",
+  "size": 142947
+ },
+ "screenshots/menu_160.png.import": {
+  "sha256": "e44d76585b395fbbca8e5eb9afa6520912aed989348c8fcf6900cfcd88b1520b",
+  "size": 939
+ },
+ "screenshots/options_160.png": {
+  "sha256": "c8c3346fa6fbcff4f9046e84d73067236b0b29b65a4ce193a67a6d2f47dfeca0",
+  "size": 125173
+ },
+ "screenshots/options_160.png.import": {
+  "sha256": "5dd7803e227f6408929577049a8ef84d67d9946d35f8435d20bbf19d19325fbe",
+  "size": 949
+ },
+ "screenshots/options_ingame.png": {
+  "sha256": "377d4dccd196c4fe47f3556845d0f59452a4ad32bc4dea37732ec3a3a1e49462",
+  "size": 152943
+ },
+ "screenshots/options_ingame.png.import": {
+  "sha256": "922f20e903627bce24b194c7c3a919da41656154322ff090b8c763530d34d9b3",
+  "size": 957
+ },
+ "screenshots/pause.png": {
+  "sha256": "1258e2a224ab3b7d3d63dc3c12451ee6fb5e76e66bbedb8dc8a2ae4b367fcd8a",
+  "size": 160613
+ },
+ "screenshots/pause.png.import": {
+  "sha256": "11df5fa04a74e2f7fdbcbb731441a8e41dcfde16a5ba63d788bfa6b6c6f5f206",
+  "size": 930
+ },
+ "screenshots/pause_160.png": {
+  "sha256": "aa7aeb9c4913bf82b27d2876f33ff32e9a3499f63123fafd99aca32f17c9e0fc",
+  "size": 123719
+ },
+ "screenshots/pause_160.png.import": {
+  "sha256": "223498312b47830427d394f2a7304718eebbc2395a21e31a2a433fcaf0064aa4",
+  "size": 943
+ },
+ "scripts/audio.gd": {
+  "sha256": "b1695144408126bc9637758d6d35a4679ac8f04eceafd3a318011d1b6429a0e7",
+  "size": 10835
+ },
+ "scripts/audio.gd.uid": {
+  "sha256": "6abf7ac841f4b8e448061eb7f4afa5c8b4e2c8a954042c76849607d680649a3d",
+  "size": 19
+ },
+ "scripts/core.gd": {
+  "sha256": "9630559b1fa9d82177ac980a269a87255e6ec366b282f33758e31cbac72303a5",
+  "size": 8864
+ },
+ "scripts/core.gd.uid": {
+  "sha256": "55fde89236fa66be6bb7f67e741e682758af5fcfcdf9f50729ca1e0da7bb8b0d",
+  "size": 20
+ },
+ "scripts/main.gd": {
+  "sha256": "12686c9272f26aacb6f739f36e2c727c41a018dec55d91ba7eae7c325e7e610a",
+  "size": 17004
+ },
+ "scripts/main.gd.uid": {
+  "sha256": "ca7500b4a50d25b643da487dcef0da2840e6a19f4d99a99bcd5e596c3b6a56c0",
+  "size": 20
+ },
+ "scripts/menus/announcement_log_panel.gd": {
+  "sha256": "e018bb0e85d151b54b8dc606ea2e4d3c6e4781bbd41804f0476b66b38ee8442a",
+  "size": 175
+ },
+ "scripts/menus/announcement_log_panel.gd.uid": {
+  "sha256": "bb5d1bba651b22ccac0863bf45e419ce9f40f6924efc6f2788ac7c681daef2b5",
+  "size": 20
+ },
+ "scripts/menus/campfire_panel.gd": {
+  "sha256": "0ea9d580c0216af2bcdd1fc832f8f37fae7cd3ae88f6234c8f5db5bb721f4e70",
+  "size": 160
+ },
+ "scripts/menus/campfire_panel.gd.uid": {
+  "sha256": "872b3aba98961b92843fc4ea21160a4128f86051e6b4d53216256ec7be190849",
+  "size": 19
+ },
+ "scripts/menus/chat_panel.gd": {
+  "sha256": "45996cef6052672c6568c21122db1336d503fe39b8def0290707ef6362a391b8",
+  "size": 152
+ },
+ "scripts/menus/chat_panel.gd.uid": {
+  "sha256": "97732ccd2686db22d77349c6dbecc3d92ab6c2c95a87b5e74ccea3401a39a8ce",
+  "size": 19
+ },
+ "scripts/menus/gps_panel.gd": {
+  "sha256": "50f6e651ae2626924d164e1f20797a8fa88978e476dc558057f3e326a7f4a423",
+  "size": 150
+ },
+ "scripts/menus/gps_panel.gd.uid": {
+  "sha256": "04c56c03039c3e5602110dbae308654fc2c6ce0ff6afe8f342bbe1531bc1597d",
+  "size": 19
+ },
+ "scripts/menus/help_panel.gd": {
+  "sha256": "c3b1f6c4869d8b2bc5e281558f327ba82f00d3db3fc97a0357e099211e9fcee8",
+  "size": 152
+ },
+ "scripts/menus/help_panel.gd.uid": {
+  "sha256": "cc6fdff37c64fba8ed92f1d99dd37bdea291e7ae62769c5a47f58ca3b73f40fe",
+  "size": 20
+ },
+ "scripts/menus/inventory_panel.gd": {
+  "sha256": "9e2a61daec315eebbee8f049d807320947042b9314156029bd3528530a1b03c6",
+  "size": 169
+ },
+ "scripts/menus/inventory_panel.gd.uid": {
+  "sha256": "e6a96b7f6486b229b7f75c64cb5a3b757ac5a728ad32c11c93b881a088f6b6af",
+  "size": 20
+ },
+ "scripts/menus/join_panel.gd": {
+  "sha256": "fe845365a118fb36edaacaf8a5885901bef2158cc78d9d44ee25030497d579de",
+  "size": 157
+ },
+ "scripts/menus/join_panel.gd.uid": {
+  "sha256": "3c40055a01ad37c1591282a4d57dfee4983fdcf9d29a2fb97fd5c8807d249d8c",
+  "size": 20
+ },
+ "scripts/menus/keybind_settings_panel.gd": {
+  "sha256": "a38c1539c7570d4fea3ed828b68896b440c521bc824f6325bab2a417496ea6ea",
+  "size": 6060
+ },
+ "scripts/menus/keybind_settings_panel.gd.uid": {
+  "sha256": "0176bb8a4929449e48b6548e726dd15082d7733cc19b09c78d5eb0efcedd578a",
+  "size": 20
+ },
+ "scripts/menus/main_menu_panel.gd": {
+  "sha256": "212c125c64f6bfd815f4e683bf182f513583baa7fedd71ef97f369aee7dc03ab",
+  "size": 160
+ },
+ "scripts/menus/main_menu_panel.gd.uid": {
+  "sha256": "d518152c095bc015770cba965691a4cccc3d8bfb1349fb7c58dc7c5d9da52970",
+  "size": 20
+ },
+ "scripts/menus/menu_panel.gd": {
+  "sha256": "be88126f32c6dcef8236f209f039d5f76e24610de29c862f3afef76f63d0befd",
+  "size": 1434
+ },
+ "scripts/menus/menu_panel.gd.uid": {
+  "sha256": "aba14e5fe1849dd70607c60e482de314e25555e3cee3867a5842a1fb62c26bef",
+  "size": 20
+ },
+ "scripts/menus/menu_system.gd": {
+  "sha256": "df66b3f1a4ac1f64b2ea96e2b61b84aced387ecf3898ed4872aeb65a5c2d9aa1",
+  "size": 60467
+ },
+ "scripts/menus/menu_system.gd.uid": {
+  "sha256": "0181cebec501832f4f1009d9978a3fb20a0bab633b1972197d71933fce244404",
+  "size": 20
+ },
+ "scripts/menus/options_panel.gd": {
+  "sha256": "e32892b3dea275467d05ce05e0c9f09d3dfeecd194d911125797c7cf90312f59",
+  "size": 158
+ },
+ "scripts/menus/options_panel.gd.uid": {
+  "sha256": "1020e3452547362a07dac2e35a08b310a330aa15f58f85157d08e5ed063416ee",
+  "size": 20
+ },
+ "scripts/menus/pause_panel.gd": {
+  "sha256": "ceb1ab49e869cbbb2a6ec2a3c6e1ee8eb95e8cf4284d35a0545fe62a72300365",
+  "size": 155
+ },
+ "scripts/menus/pause_panel.gd.uid": {
+  "sha256": "75787acf8d3e644b218fbf31f0631ebc5f7c5759bd41eadb611e23204d1f0ecc",
+  "size": 19
+ },
+ "scripts/menus/whats_new_panel.gd": {
+  "sha256": "8b8fef794f0f404b96c9918f655229f785603eff2c67836f6717bbc4b39eec48",
+  "size": 177
+ },
+ "scripts/menus/whats_new_panel.gd.uid": {
+  "sha256": "ad542ce2c82876f188fb78ab7f1ba68175ad0037c46dfe0316164a7f82db1c4c",
+  "size": 20
+ },
+ "scripts/settings/keybind_settings.gd": {
+  "sha256": "5b0b97ffab47f6a067fc7e5b7c63b3521776915b684c0959e2d865d12bfc6de0",
+  "size": 8484
+ },
+ "scripts/settings/keybind_settings.gd.uid": {
+  "sha256": "1d55178458096966158b2c469cd030d885cad9dac6e26588d57af3fb3ef30a41",
+  "size": 19
+ },
+ "scripts/systems/input_system.gd": {
+  "sha256": "7108b88142b9ecee57fda95ac83bc3199d7b979189d5e87b5abb488166a1b772",
+  "size": 25669
+ },
+ "scripts/systems/input_system.gd.uid": {
+  "sha256": "abe8f730b4551c4623346ab5410f0ebc3bb2195b2fb1f46e3b05f3c18fa89143",
+  "size": 20
+ },
+ "scripts/systems/network_system.gd": {
+  "sha256": "a28e3bb5a6a3d33d48d7365849c806fa9575a348cbf957a238db82c1ebb98948",
+  "size": 29677
+ },
+ "scripts/systems/network_system.gd.uid": {
+  "sha256": "98422fde6033fa8460fb4452d4274a05e933a6e499ad0d0b5fe2039adf422257",
+  "size": 20
+ },
+ "scripts/systems/speech_system.gd": {
+  "sha256": "bd1e062ad75bb4081930c9efce1bb25edc04c5420b8af6c773cb0df981670628",
+  "size": 11260
+ },
+ "scripts/systems/speech_system.gd.uid": {
+  "sha256": "6463b310dc66c0c16c7ee43e1b0e881089bd2a4c192178a91b44f2a0df10cda8",
+  "size": 20
+ },
+ "scripts/systems/updater_installer_system.gd": {
+  "sha256": "7f3c8ff4c4d8a92a1ced9047eb2de12fc56b9ebb39c5bf623d3d41e67355396b",
+  "size": 7740
+ },
+ "scripts/systems/updater_installer_system.gd.uid": {
+  "sha256": "b50b1e96b4f3b11472ba097bafa3d44c965120a9e3c943d9aeb4b1646ddb2108",
+  "size": 20
+ },
+ "scripts/systems/updater_payload.gd": {
+  "sha256": "211f811d66e9f30c2ef473698a335777eae2dfdf2eb651b46efbd51508e6d7eb",
+  "size": 77072
+ },
+ "scripts/systems/updater_payload.gd.uid": {
+  "sha256": "3a7c788e99f81bffd35f141faf5b3d234685c83338161dabc480ee541c313a43",
+  "size": 20
+ },
+ "scripts/systems/version_info.gd": {
+  "sha256": "e7fec0c21babc715964a92e90387e2dbe7f2643152fdd1183f2a8dd956baa273",
+  "size": 1648
+ },
+ "scripts/systems/version_info.gd.uid": {
+  "sha256": "3f4484e98ce3e099be2e872880a72b5ec2cbd4a6d8e71be0a173a93af061f8b2",
+  "size": 20
+ },
+ "scripts/tests/test_runner.gd": {
+  "sha256": "b267bd6c347ba0cbc28d794a7f1cf22a6281fc3e36ed15b766dbd9350856f075",
+  "size": 111562
+ },
+ "scripts/tests/test_runner.gd.uid": {
+  "sha256": "dabd1ad37e1532d44ba02c63337117279079932cee26c6ae34279b2f2ca31590",
+  "size": 19
+ },
+ "scripts/world/assets/berry_bush_asset.gd": {
+  "sha256": "cbc6cac74519dae3523945ccf2611150a583e3f1bc534848bfc3435d6887bd92",
+  "size": 271
+ },
+ "scripts/world/assets/berry_bush_asset.gd.uid": {
+  "sha256": "d4fac8637cb635dda73f54a4b499d14fd946a0193d2dd1a3f07f113700918aca",
+  "size": 20
+ },
+ "scripts/world/assets/campfire_asset.gd": {
+  "sha256": "42119d0f5cedece148f9f3320b12ebb30e715a73e10839f7a65643a8b4ff17bc",
+  "size": 273
+ },
+ "scripts/world/assets/campfire_asset.gd.uid": {
+  "sha256": "90ff5341f228545b02fecc67b49eb15bda1f354562c93cafcc1b7912a267b011",
+  "size": 19
+ },
+ "scripts/world/assets/dry_grass_asset.gd": {
+  "sha256": "00490f49311fe953a48755249a3126b94ac60bb783507af71bb15e36250082ce",
+  "size": 275
+ },
+ "scripts/world/assets/dry_grass_asset.gd.uid": {
+  "sha256": "db7cdee9a789d2898c131bc5371373c15a4aebcc69c0a63cfbd06041683b9dfa",
+  "size": 19
+ },
+ "scripts/world/assets/firestarter_asset.gd": {
+  "sha256": "f3c1e86019b5579284eb53038495079be3f748034322e413028d2a27db3897cd",
+  "size": 279
+ },
+ "scripts/world/assets/firestarter_asset.gd.uid": {
+  "sha256": "a490dfb362cf63f831db0091dde3ac368c686586b200a99819f632c8eeacceff",
+  "size": 19
+ },
+ "scripts/world/assets/jug_asset.gd": {
+  "sha256": "206894a3882509d098f2dddb01419f44980fa81b13e13adf04ab616aa826db1b",
+  "size": 263
+ },
+ "scripts/world/assets/jug_asset.gd.uid": {
+  "sha256": "97ad2a1b83f9f951dde3db6df2ec1d9fb616b68cc080adc3bd0c4b29d8dc1a7d",
+  "size": 20
+ },
+ "scripts/world/assets/lake_asset.gd": {
+  "sha256": "c6ff0a1a5bd547823459c9d22169b2b303e1d51c2daa1c295a298749533d82a4",
+  "size": 273
+ },
+ "scripts/world/assets/lake_asset.gd.uid": {
+  "sha256": "0a7587f4f3ec1960b55a3623752ea66149c58ab453c254723fb40bdf1b7963cd",
+  "size": 20
+ },
+ "scripts/world/assets/partner_asset.gd": {
+  "sha256": "4b64e382422bab806282179ffeda49a8addeb5cdf06bf2dbeeda37ea72b058cc",
+  "size": 271
+ },
+ "scripts/world/assets/partner_asset.gd.uid": {
+  "sha256": "65a49204604147277bf19175ec13edb38ec8a1745c3b13af3384b3edecb18ed9",
+  "size": 20
+ },
+ "scripts/world/assets/placed_block_asset.gd": {
+  "sha256": "0315f780b842e43d16d22154af09207e634c881e3ef651aaee2fa387d0644d84",
+  "size": 289
+ },
+ "scripts/world/assets/placed_block_asset.gd.uid": {
+  "sha256": "65d316e37ef7e976ee9289ea794ac94e4ec6c4238101d6b3e9b4301550f0158c",
+  "size": 19
+ },
+ "scripts/world/assets/player_camera_asset.gd": {
+  "sha256": "33b877a519291796b1332b65ecaebd78b03c46b2d18c8574b23f7bb7446e0373",
+  "size": 285
+ },
+ "scripts/world/assets/player_camera_asset.gd.uid": {
+  "sha256": "1d8884a452c3fcfb3b236b56bf1c74f5796f41a327b96676ae64ba7cc85bb234",
+  "size": 20
+ },
+ "scripts/world/assets/pot_asset.gd": {
+  "sha256": "251d6436d3be84d7dcab7c912f6b6cfe6178e2b13dad679c253b8759102fb269",
+  "size": 263
+ },
+ "scripts/world/assets/pot_asset.gd.uid": {
+  "sha256": "e613b97b0c28176bc36ef1ae1b2756394b4a28689431c558c59cdbb19a19805b",
+  "size": 19
+ },
+ "scripts/world/assets/puffball_asset.gd": {
+  "sha256": "2bbb88b5e9c56523d81bcd0851c0310b2779eea83d34fd8dcc3492988677e3a6",
+  "size": 273
+ },
+ "scripts/world/assets/puffball_asset.gd.uid": {
+  "sha256": "2ba519c91abbbeab0498cefe7e8c7ed14030834396019fb821e5a34d6f4185a7",
+  "size": 20
+ },
+ "scripts/world/assets/rock_asset.gd": {
+  "sha256": "6cdfaf9708be5034284b5bbebe366d2fb01e6fc86ba05420630bf1fdd27375c5",
+  "size": 267
+ },
+ "scripts/world/assets/rock_asset.gd.uid": {
+  "sha256": "c3fa02c09df0d8a2d27bb415a82dde57cf4f0f082c3b0a7a214d1db02b6bfbbe",
+  "size": 20
+ },
+ "scripts/world/assets/sun_asset.gd": {
+  "sha256": "ebac71639ed5889dddcebd45bb17cb36a79a8ec9ce0a6b50bf1dafbd7078d5f3",
+  "size": 275
+ },
+ "scripts/world/assets/sun_asset.gd.uid": {
+  "sha256": "233e4dc8b4d5b903874e09ca4703c0118a1d1f78ffe239d6e4a93a3bf437cb55",
+  "size": 20
+ },
+ "scripts/world/assets/terrain_asset.gd": {
+  "sha256": "2eed25515d66ba42e88922b64e2a388afdca22f20bb94df18b3457d35e3ca369",
+  "size": 284
+ },
+ "scripts/world/assets/terrain_asset.gd.uid": {
+  "sha256": "b90cf5b98556796ce479191442e249b7ae239c107c6a0866d28a6da881405d52",
+  "size": 20
+ },
+ "scripts/world/assets/torch_asset.gd": {
+  "sha256": "b4eba974b956bfbd0f57cc3d10289913e8450d7d05e8cdde840fecd967b23f59",
+  "size": 267
+ },
+ "scripts/world/assets/torch_asset.gd.uid": {
+  "sha256": "9bf3cef43505d18a56a5e0be58f430532620dbf9b325c31507e752a10a4018b7",
+  "size": 20
+ },
+ "scripts/world/assets/tree_asset.gd": {
+  "sha256": "da193b3b09328e8da011b37d4091eab8cca7a222fb3364ef55984778f336f8d4",
+  "size": 265
+ },
+ "scripts/world/assets/tree_asset.gd.uid": {
+  "sha256": "ac28e963d1d3c02c9118d7d2d2331b056108e7c360ded569b0215ffead7171a3",
+  "size": 20
+ },
+ "scripts/world/assets/world_environment_asset.gd": {
+  "sha256": "55ed167f23c95e50f455a4d46926e422adadee25f30f69ff36e22b21e12df1d3",
+  "size": 301
+ },
+ "scripts/world/assets/world_environment_asset.gd.uid": {
+  "sha256": "d7f862b790025bf6e0a4981662855989975e1a5f3a5f0b839c94837488e3a826",
+  "size": 20
+ },
+ "scripts/world/world_system.gd": {
+  "sha256": "bf310c885798a43c4c8fb9f655e14f16a20cd3285ad330d8b9b345d327d92aa8",
+  "size": 27442
+ },
+ "scripts/world/world_system.gd.uid": {
+  "sha256": "fe11ba4f04c17d919b5631d493598dece46fd0b9989fc7cec590dc9bc53251e3",
+  "size": 19
+ },
+ "selftest.log": {
+  "sha256": "39419a2ef86a03c112c06941452afc4ebe766f7fd1a63e188b2ec0af04a4dd4b",
+  "size": 10996
+ },
+ "updater/LakeSong-Updater.bat": {
+  "sha256": "2eeb9f42d5c480a9ac089dab0218ae707e4e29c7e83895fcc92156b24c7bcd11",
+  "size": 873
+ },
+ "updater/LakeSong-Updater.ps1": {
+  "sha256": "7fdd16ebe9e6d6fc5b95478daa0361a1c355d2480bb31f4a9c84e71d47c0a3de",
+  "size": 51986
+ },
+ "updater/LakeSong-Updater.vbs": {
+  "sha256": "2be0e8070e3743469bd8268e5b5c948ff29f423fe78fbdac589ec6105430a20a",
+  "size": 718
+ },
+ "updater_payload/LakeSong-Updater.bat.txt": {
+  "sha256": "2eeb9f42d5c480a9ac089dab0218ae707e4e29c7e83895fcc92156b24c7bcd11",
+  "size": 873
+ },
+ "updater_payload/LakeSong-Updater.ps1.txt": {
+  "sha256": "7fdd16ebe9e6d6fc5b95478daa0361a1c355d2480bb31f4a9c84e71d47c0a3de",
+  "size": 51986
+ },
+ "updater_payload/LakeSong-Updater.vbs.txt": {
+  "sha256": "2be0e8070e3743469bd8268e5b5c948ff29f423fe78fbdac589ec6105430a20a",
+  "size": 718
+ }
+}
