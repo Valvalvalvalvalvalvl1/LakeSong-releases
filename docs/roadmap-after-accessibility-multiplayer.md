@@ -26,7 +26,9 @@ ease; races, classes, gifts/burdens, clothing pattern cutting,
 armor, and inspect descriptions; art, decoration, and a
 chiseling-linked soundboard; creatures, mobs/combat, magic, dragons,
 and nomad life; searchable handbook/tutorials and completed
-settings; then stability, Mod Maker/mod packs, and 1.0.0 readiness.
+settings; stability, Mod Maker/mod packs, and 1.0.0 readiness; and
+only after everything else, polished cozy dark academia/cottagecore/
+Vintage Story aesthetics as the absolute last addition.
 
 Requirements for every change: groundwork and basic functionality
 first; systems enter by operation, interaction, and dependency;
@@ -37,11 +39,14 @@ screen text read aloud. Eventual systems remain committed unless the
 partner deems one too finicky to be accessible. Shaping and pattern
 cutting must work for blind and sighted players with no menus or
 complicated button combinations; richer sighted layouts never degrade
-the keyboard/speech route. Protect RAM/storage, preserve partner
-work, verify with exact tests and Windows/partner gates, and state
-unverified areas plainly. SemVer applies throughout: PATCH for
-repairs, MINOR for new backward-compatible capability, and MAJOR
-after 1.0.0 for incompatible public-contract changes.
+the keyboard/speech route. No aesthetic polish before functional,
+accessibility, and system work is complete; visual comfort and
+readability remain acceptance gates throughout. Protect RAM/storage,
+preserve partner work, verify with exact tests and Windows/partner
+gates, and state unverified areas plainly. SemVer applies
+throughout: PATCH for repairs, MINOR for new backward-compatible
+capability, and MAJOR after 1.0.0 for incompatible public-contract
+changes.
 
 Planning document, updated 2026-12-15. Nothing here is implemented,
 committed, or published by this document.
@@ -81,6 +86,10 @@ until the partner playtests.
    ore/smithing chains; armor, races, classes, gifts/burdens, magic,
    dragons, mobs/combat. Subject only to the finicky veto and the
    accessibility gate.
+6. **Aesthetics last:** polished cozy dark academia/cottagecore/
+   Vintage Story aesthetics are the absolute last addition, after
+   every functional, accessibility, and system phase. Visual comfort
+   and readability are not deferred with polish; both gate every phase.
 
 ## Phase 0 — Groundwork gates
 
@@ -580,6 +589,22 @@ passed, Windows/screen-reader verification recorded. Acceptance: two
 consecutive feature releases without contract break, partner confirms
 no accessibility regression, user visual-comfort confirmation.
 
+## Phase 10 — Aesthetic polish (absolute last)
+
+Depends on Phases 0–9 complete. Only then: polished cozy dark
+academia/cottagecore/Vintage Story aesthetics across world, menus,
+lighting, materials, decoration, and presentation. No aesthetic
+polish is scheduled, substituted, or used to close earlier work
+before functional, accessibility, and system requirements pass.
+Visual comfort and readability remain gates in every earlier phase
+and are rechecked here; polish must not reduce contrast, text fit,
+focus visibility, speech/sonar clarity, RAM/storage bounds, or
+partner-defined accessibility. Acceptance: partner route and user
+visual-comfort/readability checks pass with polish enabled. MINOR
+for new backward-compatible presentation capability; PATCH for
+presentation repairs; MAJOR only for an incompatible public-contract
+change after 1.0.0.
+
 ## Partner-created content: slots and review
 
 Partner creations are not invented here. Slots: accessibility/ease
@@ -639,6 +664,10 @@ only after all tests pass, SemVer by change type.
 - **Architecture:** separate Godot nodes/scripts/scenes for
   menus/assets/systems; no monolithic main. Shared-state design must
   not hard-code exactly two players.
+- **Aesthetics last:** polished cozy dark academia/cottagecore/
+  Vintage Story aesthetics enter only in Phase 10, after everything
+  else. Functional clarity, visual comfort, and readability gate
+  every phase and are never postponed as polish.
 - **Collaboration:** partner/conflict check before editing or
   publishing; preserve partner fixes; stop on conflict. Branch + PR
   merge after all tests including leak check; direct commit to main
@@ -648,8 +677,8 @@ only after all tests pass, SemVer by change type.
   headless tests, rendered checks, exported build, Windows testing,
   partner playtest. Named dated backup before editing. RAM/storage
   protection is a top priority: bounded logs/backups, flat leak
-  check, continued growth blocks publication. Visual comfort is an
-  acceptance criterion.
+  check, continued growth blocks publication. Visual comfort and
+  readability are acceptance criteria in every phase.
 - **SemVer 2.0.0** for new releases; calendar releases unchanged.
   0.y.z: MINOR features, PATCH fixes, breaks stated in description.
   1.0.0 only when the public contract (save/settings/keybind formats,
