@@ -1397,7 +1397,7 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
   updater_payload.gd, test_runner.gd, input_system.gd, and
   keybind_settings.gd.
 - Self-test exit 0: SELFTEST RESULT: 307 passed, 0 failed.
-  VERSIONLINK text=Version 0.8.2 · Build 10. whats_new=7.
+  VERSIONLINK text=Version 0.8.2 · Build 10. whats_new=11.
   SPEECHCTL spoken_count=94 enabled=true. READABILITY
   scales=0.8,1.0,1.2,1.4,1.6 detail=. ANNOUNCE
   rect=[P: (18.0, 656.0), S: (820.0, 52.0)] parent=CanvasLayer
@@ -1435,11 +1435,165 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
 - Package evidence: LakeSong-Windows.zip 38401541 bytes, 4
   entries, SHA-256
   372589500d9e716eb22209a4e43efb30d55eb9d26962c71b44f9019d4a94fb2e;
-  updater/LakeSong-Updater.zip 17280 bytes, 3 entries, SHA-256
-  32899eb5c2014241893c4317c60d3e119116a9eb9683dd3c9950bb9c13c520e6;
+  updater/LakeSong-Updater.zip 20288 bytes, 3 entries, SHA-256
+  f3bf091be668a19f93247d01b56e0b43cc26cd40a10c1b817a3909fd5e6474ef;
   updater/lakesong-version.json 599 bytes, version v0.8.2,
   SHA-256 eea8bda94ecb722ffe6bddf7d059248697eaf58f6d3d4c4529ac93f57ef6287a.
   LakeSong-source.zip has 143 entries, testzip None. Extracted
   source zip alone in a clean folder: source hash list verified
   141/141, import exit 0, self-test exit 0 with 307 passed, 0
   failed. SHA256SUMS verified 8/8.
+
+
+## v0.9.0 Build 11 local repair/feature evidence (2026-12-14)
+
+- Backup before edits:
+  backups/lakesong-pre-v0.8.3-block-jug-announcements-2026-12-14.zip,
+  2194351 bytes, 143 entries, contents verified, SHA-256
+  8bea90bcfd930af137543c0db147dd06af1133ba7f8a2476e0f914e6c503271e.
+  Name predates the Check for Updates feature changing SemVer from
+  planned v0.8.3 to v0.9.0.
+- Root causes: faced_cell used floor(feet+0.1), placing the block
+  centre at terrain-centre height, so the cube was embedded and
+  only its top face showed. Stone used the same path. Gameplay
+  state order already announced success first; duplicate press
+  dispatch before key release could immediately run the action a
+  second time and overwrite success with already full/occupied.
+- Repairs: faced cell uses containing-cell x/z and centre one metre
+  above terrain; old saved/synced embedded blocks migrate above
+  terrain. PlacedBlockAsset is a separate Node3D holder with full
+  cube child, procedural wood grain or stone facets/cracks, cached
+  meshes/materials. Faced speech and sonar name wooden/stone
+  blocks. Collision/support/depenetration retained. Interact,
+  Place, and Remove track press until release, with expiry for a
+  missed release.
+- Check for Updates: small button above version link, order Exit
+  game -> Check for Updates -> version link, accessible
+  name/description, selected-item speech, text scaling, panel fit
+  adjusted so 160% menu does not overlap it. Activation calls
+  UpdaterInstallerSystem.check_for_updates: install/repair embedded
+  updater beside exe, verify bat/ps1/vbs exact bytes, launch
+  LakeSong-Updater.vbs with wscript.exe, announce checking, exit
+  through _quit_clean. Failure stays in game, specific
+  announcement, focus return, lakesong-updater-install.log.
+  Editor/headless mocks verify repair, vbs path, announcement,
+  mocked quit, failure stay/focus/log.
+- Self-test exit 0: SELFTEST RESULT: 352 passed, 0 failed.
+  VERSIONLINK text=Version 0.9.0 · Build 11. entries include Check
+  for Updates before version; whats_new=11. SPEECHCTL
+  spoken_count=121 enabled=true. Coverage includes jug first/second,
+  pot first/second, craft firestarter/torch/jug/wooden/stone,
+  gather first/second, wooden/stone place first/second/no
+  inventory, duplicate press/release, visual node/cube/grain/facet,
+  faced/sonar, collision/support/depenetration, removal
+  return/second refusal, old save/sync migration, Check for
+  Updates order/accessibility/no-overlap/mock success/failure.
+- Screenshots exit 0, 11 PNGs. Inspected blocks.png: wooden block
+  left and stone block right side by side on grass, both full
+  thickness, wood grain and stone facets visible. menu.png and
+  menu_160.png: Check for Updates above Version 0.9.0 Build 11,
+  no overlap with panel, announcement, or version link. Xvfb
+  missing libspeechd/synth errors are Linux TTS absence, not
+  Windows evidence.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 at all 23 samples,
+  rss_kb=-1 (RSS unmeasurable in sandbox). Baseline objects=2782
+  nodes=600 static_mem=45732216. Final objects=3183 nodes=672
+  static_mem=59593852 video_mem=0 audio_children=12.
+  Placed-block cycles: objects/static_mem identical across cycles
+  0-2 after finite mesh/material cache warmup.
+- Multiplayer localhost, separate project/user copies, shared PIN:
+  host MPTEST HOST PASS chat and gather received dry_grass=1
+  blocks={0,1,0: plank_block, 1,1,0: stone_block}; client MPTEST
+  CLIENT PASS inventory synced dry_grass=1 with same blocks.
+  Discovery broadcast err=1 in sandbox; PIN discovery/in-person
+  LAN not claimed.
+- Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe 109738856
+  bytes, SHA-256
+  cb0ca4f0153ac8f74a6089fca8fe912b71ea29c9728df22d2106dbce4404f2d9.
+  Exact updater bat/ps1/vbs payload bytes verified inside exe, one
+  occurrence each.
+- Package evidence: LakeSong-Windows.zip 38443995 bytes, 4
+  entries, SHA-256
+  ad60e297c8a9ef7627910cf675b7efc805ecf545715371c02d4a74804f072e4d;
+  updater/LakeSong-Updater.zip 20288 bytes, 3 entries, SHA-256
+  f3bf091be668a19f93247d01b56e0b43cc26cd40a10c1b817a3909fd5e6474ef;
+  updater/lakesong-version.json version v0.9.0. LakeSong-source.zip
+  146 entries, testzip None. Extracted source zip alone: source
+  hash list 144/144, import exit 0, self-test 355/0. SHA256SUMS
+  verified 8/8.
+- Prepared locally only; not published. Unverified: Windows Check
+  for Updates launch/exit/replacement, Windows block rendering,
+  speech/audio, AccessKit/NVDA/JAWS/Narrator, partner
+  playtest/blind playability, in-person LAN, Windows RAM/exit.
+
+## v0.9.0 GUI launch/changelog/source/160% repair (2026-12-14, local only)
+
+- Backup before edits:
+  backups/lakesong-pre-v0.9.0-gui-launch-changelog-source-160-2026-12-14.zip,
+  273528 bytes, 120 entries, testzip None, SHA-256
+  706397e8ddc7063cfc1d93006489878df9a6544638c2e3998fbbdd7adfc0b93c.
+- Windows evidence: v0.8.2 .vbs/.bat GUI did not visibly launch,
+  no PowerShell process, empty error log; .ps1 70.6 KB and .bat
+  873 bytes were correct. Console mode worked, found v0.8.2
+  already current, then downloaded/backed up/reinstalled Godot
+  source unnecessarily and launched game. Earlier GUI downloader
+  started minimized and restore worked.
+- Diagnosis: .bat used start /min and .vbs used Shell.Run style
+  0; minimized/hidden process show-state can be inherited by the
+  first WinForms window. Launchers also lacked -STA. GUI
+  construction errors had no dedicated updater log/message path.
+  No single-instance/mutex code was present. Prompt/settings code
+  was not the silent-exit cause, but prompt shared show-state risk.
+- Repair: launchers use powershell -STA, normal show-state, no
+  start /min, no Shell.Run style 0; console remains hidden by
+  -WindowStyle Hidden. Form/prompt force WindowState Normal,
+  ShowInTaskbar, centered working-area location, Visible/Show,
+  SW_SHOWNORMAL, SetForegroundWindow, Activate/BringToFront, and
+  log title/visible/state/bounds/taskbar to lakesong-updater.log.
+  Trap/startup/update errors append updater and launch-error logs
+  and show MessageBox/terminal state. Restore uses same force path.
+- Previous version: root cause was handoff only from an existing
+  lakesong-version.json, which older updaters could leave absent,
+  plus game settings without a prior launch record. Updater now
+  captures prior version before overwrite from manifest, updater
+  settings, previous record, Godot user settings, installed source
+  manifest/version_info; writes txt + settings handoff. Game reads
+  txt and updater settings. Unknown previous version now lists
+  full changelog all versions in plain Added/Improved/Removed/
+  Fixed/Restored entries; self-test covers unknown full history
+  and updater-settings handoff.
+- Godot source: root cause was Install-GodotSource always
+  downloading/reinstalling installed source, and integrity parser
+  expecting object hash entries while source-file-hashes.json uses
+  plain SHA strings. Manifest now carries source_version and
+  source_hash_list_sha256. Exact installed source is verified
+  locally and skipped with no download/backup/reinstall; missing,
+  corrupt, outdated, or edited source still repairs through
+  verified staged download and dated backup.
+- 160%: panel cap/margins and adaptive bottom buttons/announcement
+  repaired. Readability self-test requires >=20 logical-unit side
+  margins at 80/100/120/140/160%. Screenshots exit 0; inspected
+  options_160.png and menu_160.png: panels inside viewport with
+  clear margins, vertical scroll, bottom buttons/announcement
+  inside viewport. Linux Xvfb synth errors are sandbox TTS absence.
+- Evidence: import exit 0; script checks exit 0 for main,
+  menu_system, version_info, updater_payload, test_runner;
+  self-test exit 0, SELFTEST RESULT: 355 passed, 0 failed,
+  whats_new=11, READABILITY detail empty. Leak exit 0,
+  LEAKTEST DONE, orphans=0 at all 23 samples, rss_kb=-1;
+  baseline objects=2798 nodes=604 static_mem=46062503; final
+  objects=3199 nodes=676 static_mem=59926027 video_mem=0
+  audio_children=12; placed-block cycles flat. Localhost MP shared
+  PIN: host/client PASS, dry_grass=1, wooden/stone blocks synced;
+  discovery broadcast err=1 in sandbox, in-person LAN not claimed.
+- Final export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109738856 bytes, SHA-256 cb0ca4f0153ac8f74a6089fca8fe912b71ea29c9728df22d2106dbce4404f2d9; exact updater payload
+  bytes occur once each inside exe. LakeSong-Windows.zip
+  38443995 bytes, 4 entries, SHA-256 ad60e297c8a9ef7627910cf675b7efc805ecf545715371c02d4a74804f072e4d.
+  updater/LakeSong-Updater.zip 20288 bytes, 3 entries,
+  SHA-256 f3bf091be668a19f93247d01b56e0b43cc26cd40a10c1b817a3909fd5e6474ef. Source/manifest/checksum evidence verified
+  after packaging; extracted source import/self-test required.
+- Unverified: Windows repaired GUI/prompt launch and foreground,
+  taskbar/minimize/restore/maximize, source-current skip,
+  previous handoff, Check for Updates, speech/audio, AccessKit/
+  NVDA/JAWS/Narrator, partner playtest, in-person LAN, RAM/exit.
