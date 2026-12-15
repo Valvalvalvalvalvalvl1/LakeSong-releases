@@ -8,16 +8,16 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 365/365, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 368/368, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109,785,800 bytes, PE32+ x86-64 GUI executable, built with
+  embedded PCK, 109814072 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
   the project is GDScript-only, so no .NET runtime is needed. SHA-256
-  9986dca8aceaa360dcaaa09ba99634d191b29737bdcd4932ededdb68ed0d74dc.
-  Windows candidate testing verified the Announcement amount freeze fix,
-  responsive Options cycles, bounded Task Manager memory, normal exit,
-  and the backup-retention prompt sequence.
+  bbf42b1fe6f56beb3bfea00d816912b2611a863965144bbe9012a9bbbba99567.
+  This is the local v0.9.3 Build 14 updater-race candidate, byte-identical
+  to candidate/LakeSong-0.9.3-14-C03-updater-race-2.exe; it is not
+  committed or published. Windows candidate testing is still required.
 - Not yet tested: partner playtesting/blind playability, AccessKit with
   NVDA/JAWS/Narrator, in-person LAN joining, joining from separate
   networks, and actual backup pruning after a successful
@@ -100,7 +100,7 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
   Check for Updates and version link: bottom right of the main
-  menu shows "Check for Updates." above "Version 0.9.2 · Build 13."
+  menu shows "Check for Updates." above "Version 0.9.3 · Build 14."
   Down arrow from Exit game reaches Check for Updates, then the
   version link; Up arrow returns through both, Tab and Shift+Tab
   include both in
@@ -365,9 +365,9 @@ between launches.
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
 for new releases. Past calendar-version releases remain unchanged;
 `v2026.12.14.7` is the `0.7.0` initial-development baseline for
-precedence. Current patch release: `v0.9.2`,
-Build 13. Next bug-fix release after `v0.9.2`: `v0.9.3`. Next
-feature release after `v0.9.2`: `v0.10.0`. See
+precedence. Latest published patch release: `v0.9.2`, Build 13.
+Local candidate: `v0.9.3`, Build 14. Next feature release after
+`v0.9.2`: `v0.10.0`. See
 `docs/github-naming.md`. Publication gate: the local candidate
 .exe is tested on Windows before publication, with Task Manager
 memory recorded after warm-up, after repeated Options/main-menu
@@ -375,7 +375,8 @@ cycles, and after several minutes idle. Continued growth or an
 unresponsive return blocks publication. GitHub release happens
 only after local evidence and the Windows candidate result pass.
 For v0.9.2, the Windows candidate gate passed and publication was
-authorized on 2026-12-14; see the v0.9.2 section below.
+authorized on 2026-12-14. For v0.9.3, publication remains blocked
+pending the Windows candidate gate and explicit authorization.
 Version, build, and What's new entries have one source:
 `scripts/systems/version_info.gd` (`VersionInfo` node).
 
@@ -875,3 +876,78 @@ Package evidence is in TEST_REPORT.md.
   playtest/blind playability, and in-person LAN. Sandbox RSS is
   not Windows proof.
 
+
+
+## v0.9.3 (2026-12-14, Build 14, local candidate)
+
+- SemVer patch candidate for the Windows v0.9.2 update race: the
+  first updater disappeared or went behind Explorer at about 17.5
+  percent, a second launch showed the retention prompt and started
+  a concurrent download, and the race ended with "Cannot create a
+  file when that file already exists". Current LakeSong.exe was
+  untouched and pruning was never reached.
+- Repair: folder-scoped named-mutex single-instance protection with
+  abandoned-mutex recovery. A second launch signals and foregrounds
+  the running updater, announces that it is already running, and
+  exits before prompts/download/deletion. Status transitions flash
+  the taskbar button when another window is foreground.
+- Collision safety: run-unique download/manifest/package/source/
+  checksum temps, attempt-unique CreateNew downloads, unique
+  staging directories, unique dated game/source/rollback backups
+  without overwrite, atomic settings/previous-version/manifest
+  writes, sharing/retry log appends, run-unique launch-log fallback,
+  age-bounded exact stale-temp cleanup, mutex-protected no-force
+  updater swap helper, and unique in-game installer staging that
+  preserves a different existing .new file as pending.
+- Retention prompt order/choice, Godot-files prompt/checkbox,
+  integrity/source-current skip, accessibility, Win98 updater-only
+  styling, speech, music, and audio are preserved.
+- Exit-log audit: pending speech is cleared, native Windows TTS is
+  stopped before teardown, discovery/join peers are stopped, crash
+  log handles are closed, and audio shutdown is retained. Exact
+  Windows static-string/Pages-in-use cause remains unverified.
+- Evidence: partner check main 3f79fa0, Latest v0.9.2, 0 open PRs;
+  backup backups/lakesong-pre-v0.9.3-updater-race-2026-12-14-204727.zip
+  verified (41777171 bytes, 137 entries, SHA-256
+  abecedebbd8c1737255f226aada58f526e5ba610291dc80e136b94376f4cbd41).
+  Static race audit 27/0; import/script checks exit 0; self-test
+  367/0, whats_new=5; leak exit 0, orphans=0, 1200 Options returns,
+  flat post-warmup slope; localhost MP host/client PASS; export
+  exit 0 PE32+ x86-64 GUI. Candidate
+  LakeSong-0.9.3-14-C03-updater-race-2.exe is byte-identical to
+  LakeSong.exe, 109814072 bytes, SHA-256
+  bbf42b1fe6f56beb3bfea00d816912b2611a863965144bbe9012a9bbbba99567.
+- Unverified: Windows candidate single-instance/wake/foreground,
+  completed update/actual pruning, AccessKit/NVDA/JAWS/Narrator,
+  partner playtest/blind playability, in-person LAN, exact Windows
+  exit-log behavior. Not committed or published.
+
+## v0.9.3 iteration 2 updater core rebuild (2026-12-14, local candidate)
+
+- Windows iteration 1 failed three runs after retention/Godot prompts:
+  `lakesong-version-download-<runid>.tmp.json` did not exist; current
+  exe untouched; every log line duplicated exactly 20 times.
+- Root cause: download-commit lines (remove destination, move attempt
+  file) were stranded inside Write-BoundedLogLine, referencing
+  undefined $OutFile/$AttemptFile. Download-File returned without
+  committing attempt file to destination, so manifest read failed.
+  Log writer appended, then errored on stranded lines, then retried
+  20 times, duplicating each event 20 times.
+- Rebuilt transaction core: download to attempt-unique file, verify
+  exists/non-empty/expected size, move to explicit destination,
+  verify destination; Read-UpdateManifest verifies/parses/cleans only
+  after consumption; log writer retries only before bytes written and
+  never after a successful append. Single-instance/wake, prompts,
+  Win98 accessible GUI, integrity/source, self-update, cancel, and
+  sparse announcements preserved.
+- Executable PowerShell core test with pwsh 7.4.6 and mocked transport
+  (sandbox blocks localhost TCP): CORE TEST PASS log=2 manifest=ok
+  asset=ok failure=ok cancel=ok. Real HTTP transport and Windows
+  WinForms/mutex behavior remain unverified.
+- Self-test 368/0; leak exit 0 failures=0 orphans=0; export exit 0.
+  Localhost MP timed out in sandbox due blocked TCP; network code
+  unchanged from iteration 1 pass.
+- Candidate LakeSong-0.9.3-14-C03-updater-race-2.exe byte-identical
+  to LakeSong.exe, 109814072 bytes, SHA-256
+  bbf42b1fe6f56beb3bfea00d816912b2611a863965144bbe9012a9bbbba99567.
+  Not committed or published.
