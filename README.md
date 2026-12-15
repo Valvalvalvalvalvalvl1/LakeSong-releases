@@ -8,10 +8,10 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 292/292, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 307/307, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109,608,176 bytes, PE32+ x86-64 GUI executable, built with
+  embedded PCK, 109,694,472 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
   the project is GDScript-only, so no .NET runtime is needed. Export
   success is verified; running the .exe on Windows is **not** verified.
@@ -95,11 +95,22 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
   Version link: bottom right of the main menu shows
-  "Version 0.8.1 · Build 9." Down arrow from Exit game reaches it,
+  "Version 0.8.2 · Build 10." Down arrow from Exit game reaches it,
   Up arrow returns to Exit game, Tab and Shift+Tab include it in
   logical order, visible focus and selected-item speech apply, and
   Enter, Space, or mouse opens "What's new in this update."
-  Escape or Close returns focus to the version link.
+  Escape or Close returns focus to the version link. What's new
+  also has a keyboard-focusable "Open all changes since last update
+  (text document)." link. It writes and opens a plain-text document
+  in the user folder listing Added/Improved/Removed/Fixed/Restored
+  changes grouped by version since the previous version recorded on
+  this device; skipped versions are included, unknown previous
+  version shows the current version only, and same version states
+  no new additions and lists current changes for reference.
+  The bottom announcement is plain shadow text at the earlier
+  bottom-left placement, with no large dark backing bar; it wraps,
+  grows upward when needed, hides under non-main menu panels, and
+  stays clear of the version link.
   Buttons that duplicate a key state it: Help (H), Cancel Join (Escape),
   Resume (Escape), Close help (H or Escape), Stop current speech (K).
   Documented duplicate key pairs only: Q/Left and E/Right turn, N/Tab
@@ -130,8 +141,13 @@ chat, partner position.
 
 Speech: On. / Speech: Off. persistent toggle (Off stops current speech,
 clears the queue, and blocks all built-in speech until turned On;
-announcement log and HUD text still record visually), speech voice, rate,
-and volume, test speech, Stop current speech (K). temporary interrupt,
+announcement log and HUD text still record visually), speech rate
+and volume, test speech, Stop current speech (K). temporary interrupt.
+The Speech Voice button was removed in v0.8.2 because selecting it
+froze the game and jumped memory use by a reported 5-20%; built-in
+speech remains and uses the default system voice with no voice-list
+enumeration or selection. Old speech-voice settings are removed
+from the settings file when settings load/save,
 sound volume, announcement amount, brightness, saturation, field of view,
 camera motion (off by default), reset saved game. Settings persist
 between launches.
@@ -336,9 +352,9 @@ between launches.
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
 for new releases. Past calendar-version releases remain unchanged;
 `v2026.12.14.7` is the `0.7.0` initial-development baseline for
-precedence. Current prepared bug-fix release: `v0.8.1`, Build 9.
-Next bug-fix release after `v0.8.1`: `v0.8.2`. Next feature
-release after `v0.8.1`: `v0.9.0`. See `docs/github-naming.md`.
+precedence. Current prepared bug-fix release: `v0.8.2`, Build 10.
+Next bug-fix release after `v0.8.2`: `v0.8.3`. Next feature
+release after `v0.8.2`: `v0.9.0`. See `docs/github-naming.md`.
 Version, build, and What's new entries have one source:
 `scripts/systems/version_info.gd` (`VersionInfo` node).
 
@@ -547,3 +563,54 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
   in-person LAN, and Windows RAM/exit. The already-running old
   updater cannot gain this repair until the staged/new updater is
   the one executing.
+
+
+## v0.8.2 (2026-12-14, Build 10, local only)
+
+- Prepared locally only; not published by this work.
+- Updater maximized/capped layout: root, content, and Godot-files
+  prompt table layouts distribute status, version, progress,
+  detail, checkbox, and buttons at 520x300, minimum, and capped
+  760x520 sizes. Resize redraw/invalidation removes stray lines.
+  Win98 palette/kept parts, accessibility, keyboard order,
+  prompt-first behavior, download retry, and integrity repair are
+  preserved.
+- Minimized updater restore: the borderless Win98 form restores
+  native minimize/system-menu styles and handles minimize/restore
+  system commands, so taskbar, Alt-Tab, and title-button restore
+  work by design. Download continues while minimized; focus
+  returns to Cancel or Close, and prompt focus returns to
+  Download. Windows execution remains unverified.
+- What's new plain-text changelog link: see Controls above.
+  Previous-version tracking uses the updater record beside the
+  exe when available and the game settings last-launched/previous
+  version otherwise. Bundled plain-language groups cover v0.8.0,
+  v0.8.1, and v0.8.2; future releases add one group.
+- Removed Speech Voice button only. User reported that button
+  froze the game and jumped memory use by 5-20%. Built-in TTS,
+  Speech On/Off, speech rate/volume, Test speech, and Stop current
+  speech (K) remain. Speech uses the default system voice; game
+  code contains no voice-list enumeration or voice selection, and
+  old speech-voice settings are sanitized.
+- Removed the large bottom announcement bar and restored the
+  earlier plain bottom-left shadow-text announcement display.
+  Speech, announcement log, AccessKit live region, wrapping, and
+  version-link clearance are preserved; announcement text hides
+  under non-main menu panels.
+- Test evidence: static updater layout/minimize tests 35 passed,
+  0 failed; Godot import and script checks exit 0; self-test 307
+  passed, 0 failed; leak test exit 0, orphans 0 at all 20
+  samples; localhost multiplayer host/client PASS with shared
+  PIN; screenshots rendered and inspected for main menu, 160%
+  main menu, help, gameplay, and Options; Windows export exit 0,
+  PE32+ x86-64 GUI, exact updater payload bytes verified inside
+  LakeSong.exe. LakeSong.exe: 109694472 bytes, SHA-256
+  f2788736c7c187f538d1ae62f52f66b5603f94e459d712f935ffa788fcc35ce3.
+  Full evidence: TEST_REPORT.md.
+- Unverified: Windows updater maximized/minimized/taskbar/
+  Alt-Tab/prompt restore, default-voice speech audibility after
+  Speech Voice removal, changelog text-document opening,
+  announcement visual comfort, audio, AccessKit/NVDA/JAWS/
+  Narrator, partner playtest, in-person LAN, Windows RAM/exit.
+
+Package evidence is in TEST_REPORT.md. LakeSong-Windows.zip: 38401541 bytes, SHA-256 372589500d9e716eb22209a4e43efb30d55eb9d26962c71b44f9019d4a94fb2e. Source zip: 143 entries; extracted source hash list 141/141, import/self-test pass.
