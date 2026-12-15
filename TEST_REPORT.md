@@ -1842,3 +1842,113 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
 - Still unverified: actual backup pruning after a successful
   backup-creating update, AccessKit/NVDA/JAWS/Narrator, partner
   playtest/blind playability, and in-person LAN.
+
+
+## v0.9.3 Build 14 updater race audit (2026-12-14, local candidate)
+
+- Partner/conflict check: GitHub main
+  3f79fa0cd98a635984878dd02cdc30b1e093c454, Latest v0.9.2,
+  0 open PRs, no partner/newer/conflicting work found.
+- Pre-edit backup:
+  backups/lakesong-pre-v0.9.3-updater-race-2026-12-14-204727.zip,
+  41777171 bytes, 137 entries, unzip -t no errors, SHA-256
+  abecedebbd8c1737255f226aada58f526e5ba610291dc80e136b94376f4cbd41.
+- Windows evidence supplied: installed v0.9.1 Check for Updates
+  launched updater, checking/downloading v0.9.2; updater window
+  disappeared/behind Explorer around 17.5 percent; second
+  LakeSong-Updater.vbs launch showed retention prompt, Keep latest
+  3 backups each. selected, second updater downloaded same v0.9.2
+  concurrently; race ended Update failed "Cannot create a file
+  when that file already exists", current LakeSong.exe untouched,
+  log F:\LakeSong\lakesong-updater.log, many backups remained and
+  pruning was not reached.
+- Root cause: no single-instance lock; fixed temp/manifest/package/
+  source/checksum/staging names; second-resolution backup names;
+  non-atomic settings/manifest/previous-version writes; shared
+  logs/launch logs; fixed .new staging and force-overwrite swap
+  helper. Either updater could delete/truncate/create files owned
+  by the other.
+- Repair: folder-hash named mutex, abandoned-mutex recovery,
+  second-launch wake event + clear already-running announcement +
+  exit before prompts/download/deletion; active prompt/updater
+  restored normal/taskbar/foreground on wake; taskbar flash on
+  status transition when not foreground. Run-unique temps,
+  attempt-unique CreateNew downloads, unique staging directories,
+  unique dated backups without overwrite, retention patterns accept
+  old and unique names, atomic text writes, sharing/retry log
+  appends, launch-log fallback, 24-hour exact stale-temp cleanup
+  without deleting legacy fixed temps, mutex-protected no-force
+  swap helper, unique game-installer staging preserving different
+  existing .new sentinel as pending.
+- Exit-log assessment: unreferenced static string/Pages in use is
+  separate from updater race; file-exists line is consistent with
+  shared launch-log/process collision. Safe fixes: clear pending
+  speech, stop native Windows TTS in quit route, stop discovery/
+  join peers, close crash-log handles, retain audio shutdown.
+  Exact Windows cause unverified.
+- Static race audit exit 0: STATIC RACE AUDIT 27 passed, 0 failed.
+  Covers mutex scope/abandoned recovery, second-launch order/no
+  work, wake/timer/flash, retention-before-Godot order, unique
+  temps/attempts/staging/backups, atomic writes, log sharing,
+  stale cleanup, prune patterns, helper, launch logs, protected
+  WinForms properties, installer sentinel/helper, exact payloads,
+  and simulations for lock refusal, 1000 unique run IDs, keep-3
+  pruning, 50 atomic replaces, 20 log appends.
+- Godot 4.7.2 standard import exit 0; script checks exit 0 for
+  main, menu_system, version_info, updater_payload,
+  updater_installer_system, speech_system, test_runner.
+- Self-test exit 0: VERSIONLINK text=Version 0.9.3 · Build 14.
+  whats_new=5; OPTIONSRETURN active=MainMenuPanel owner=Options.
+  spoken=Options.; SELFTEST RESULT: 367 passed, 0 failed.
+- Leak test rendered Xvfb exit 0: LEAKTEST RESULT failures=0 [];
+  LEAKTEST DONE; orphans=0 at all samples; 1200 Options returns;
+  options_return_0 objects=3026 rss_kb=2204176 static=66097481;
+  options_return_2 objects=3026 rss_kb=2204176 static=66103521;
+  slope objects/resources/nodes/RSS/signals/audio streams/caches
+  delta 0, static +6040 bytes over 200 iterations; final
+  objects=3166 nodes=670 orphans=0 static=72487192. Linux RSS is
+  sandbox evidence, not Windows RAM proof.
+- Localhost multiplayer shared PIN: host exit 0, present_pin
+  ok=true, MPTEST HOST PASS; client exit 0, MPTEST CLIENT PASS;
+  dry_grass=1 and wooden/stone blocks synced. Sandbox discovery
+  broadcast err=1; in-person LAN not claimed.
+- Export exit 0, PE32+ x86-64 GUI. Candidate
+  candidate/LakeSong-0.9.3-14-C03-updater-race-2.exe byte-identical
+  to LakeSong.exe, 109814072 bytes, SHA-256
+  bbf42b1fe6f56beb3bfea00d816912b2611a863965144bbe9012a9bbbba99567.
+  Exact updater payload bytes occur once each inside exe
+  (bat 1010, ps1 111372, vbs 1374 bytes).
+- Unverified: Windows candidate single-instance/wake/foreground,
+  completed update/actual pruning, AccessKit/NVDA/JAWS/Narrator,
+  partner playtest/blind playability, in-person LAN, exact Windows
+  exit-log behavior. Not committed or published.
+
+## v0.9.3 iteration 2 updater core rebuild (2026-12-14, local candidate)
+
+- Windows iteration 1 failed three runs after retention/Godot prompts:
+  `lakesong-version-download-<runid>.tmp.json` did not exist; current
+  exe untouched; every log line duplicated exactly 20 times.
+- Root cause: download-commit lines (remove destination, move attempt
+  file) were stranded inside Write-BoundedLogLine, referencing
+  undefined $OutFile/$AttemptFile. Download-File returned without
+  committing attempt file to destination, so manifest read failed.
+  Log writer appended, then errored on stranded lines, then retried
+  20 times, duplicating each event 20 times.
+- Rebuilt transaction core: download to attempt-unique file, verify
+  exists/non-empty/expected size, move to explicit destination,
+  verify destination; Read-UpdateManifest verifies/parses/cleans only
+  after consumption; log writer retries only before bytes written and
+  never after a successful append. Single-instance/wake, prompts,
+  Win98 accessible GUI, integrity/source, self-update, cancel, and
+  sparse announcements preserved.
+- Executable PowerShell core test with pwsh 7.4.6 and mocked transport
+  (sandbox blocks localhost TCP): CORE TEST PASS log=2 manifest=ok
+  asset=ok failure=ok cancel=ok. Real HTTP transport and Windows
+  WinForms/mutex behavior remain unverified.
+- Self-test 368/0; leak exit 0 failures=0 orphans=0; export exit 0.
+  Localhost MP timed out in sandbox due blocked TCP; network code
+  unchanged from iteration 1 pass.
+- Candidate LakeSong-0.9.3-14-C03-updater-race-2.exe byte-identical
+  to LakeSong.exe, 109814072 bytes, SHA-256
+  bbf42b1fe6f56beb3bfea00d816912b2611a863965144bbe9012a9bbbba99567.
+  Not committed or published.
