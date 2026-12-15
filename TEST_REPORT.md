@@ -1597,3 +1597,64 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
   taskbar/minimize/restore/maximize, source-current skip,
   previous handoff, Check for Updates, speech/audio, AccessKit/
   NVDA/JAWS/Narrator, partner playtest, in-person LAN, RAM/exit.
+
+## v0.9.1 Build 12 ResizeRedraw GUI startup repair (2026-12-14, local only)
+
+- Partner conflict check before edits: GitHub main
+  db21e5d2952c1b3af0aa4c47553797957501fa3a, 0 open PRs, no
+  partner/newer/conflicting work found.
+- Backup before edits:
+  backups/lakesong-pre-v0.9.1-resizeredraw-gui-2026-12-14.zip,
+  282792 bytes, 120 entries, testzip None, SHA-256
+  2006a24d26d3c500d512c695625f15e6208e8fc92fa8452e1b157395a8fa5c02.
+  Contains updater/LakeSong-Updater.ps1 and roadmap; verified.
+- Windows failure evidence: uploaded lakesong-updater.log shows
+  "Updater start. GuiMode=True Console=False CheckOnly=False
+  Apartment=STA" then "ERROR The property 'ResizeRedraw' cannot
+  be found on this object." Screenshot shows the visible error
+  MessageBox, so normal visible launch and error reporting worked
+  while WinForms construction failed.
+- Root cause/audit: Control.ResizeRedraw and
+  Control.DoubleBuffered are protected. Direct assignments were
+  Form ResizeRedraw/DoubleBuffered, TitlePanel ResizeRedraw,
+  ProgressTrack ResizeRedraw, ResizeGrip ResizeRedraw, and
+  prompt ResizeRedraw/DoubleBuffered. Assigned-property audit
+  found no other known protected WinForms members. CreateParams
+  and WndProc are only inside the C# LakeSongUpdaterForm subclass.
+  No PowerShell 7-only syntax/cmdlets found.
+- Repair: LakeSongUpdaterForm and LakeSongUpdaterPanel set
+  ControlStyles.ResizeRedraw | OptimizedDoubleBuffer |
+  AllPaintingInWmPaint through SetStyle in constructors and call
+  UpdateStyles. Main form/prompt use the form subclass; title,
+  error accent, progress track, and resize grip use the panel
+  subclass. Direct protected assignments removed.
+- Static updater audit: 18 passed, 0 failed, including regression
+  forbidding direct .ResizeRedraw/.DoubleBuffered assignment,
+  subclass SetStyle, prompt/form/panel types, visible/taskbar/
+  foreground code, prompt-first, source-current skip, previous/
+  full changelog, accessible native controls, protected-property
+  allowlist, PowerShell 5.1 syntax, and exact payload copies.
+- Godot import exit 0. Script checks exit 0 for main, menu_system,
+  version_info, updater_payload, and test_runner.
+- Self-test exit 0: SELFTEST RESULT: 355 passed, 0 failed.
+  VERSIONLINK text=Version 0.9.1 · Build 12. whats_new=4.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 at all 23 samples,
+  rss_kb=-1 (RSS unmeasurable in sandbox). Baseline objects=2770
+  nodes=597 static_mem=45811407. Final objects=3171 nodes=669
+  static_mem=59683883 video_mem=0 audio_children=12.
+  Placed-block cycles flat at objects=3171,
+  static_mem=59683703 across cycles 0-2.
+- Localhost multiplayer with shared PIN: host present_pin ok=true,
+  MPTEST HOST PASS; MPTEST CLIENT PASS; dry_grass=1 and wooden/
+  stone blocks synced. In-person LAN/PIN discovery not claimed.
+- Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109740024 bytes, SHA-256
+  4a487f3423f67793cecbdc97e256afe2fb4b94a12989214f671bec08829d113e.
+  Exact LakeSong-Updater.bat (1010 bytes), LakeSong-Updater.ps1
+  (83538 bytes), and LakeSong-Updater.vbs (1374 bytes) payload
+  bytes verified inside exe, one occurrence each.
+- Prepared locally only; not committed or published. Unverified:
+  Windows GUI/prompt construction/rendering, foreground/taskbar,
+  minimize/restore/maximize, source-current skip, previous-version
+  handoff, Check for Updates, speech/audio, AccessKit/NVDA/JAWS/
+  Narrator, partner playtest, in-person LAN, Windows RAM/exit.
