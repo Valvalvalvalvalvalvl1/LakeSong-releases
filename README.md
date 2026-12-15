@@ -8,15 +8,20 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 352/352, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 365/365, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109,720,040 bytes, PE32+ x86-64 GUI executable, built with
+  embedded PCK, 109,785,800 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
-  the project is GDScript-only, so no .NET runtime is needed. Export
-  success is verified; running the .exe on Windows is **not** verified.
-- Not yet tested: partner playtesting, built-in speech on Windows, joining
-  from separate networks, main-menu buttons in the exported build.
+  the project is GDScript-only, so no .NET runtime is needed. SHA-256
+  9986dca8aceaa360dcaaa09ba99634d191b29737bdcd4932ededdb68ed0d74dc.
+  Windows candidate testing verified the Announcement amount freeze fix,
+  responsive Options cycles, bounded Task Manager memory, normal exit,
+  and the backup-retention prompt sequence.
+- Not yet tested: partner playtesting/blind playability, AccessKit with
+  NVDA/JAWS/Narrator, in-person LAN joining, joining from separate
+  networks, and actual backup pruning after a successful
+  backup-creating update.
 - Collision: the player is a cylinder against solid footprints (rocks,
   trunks, bushes, campfire, placed blocks, steep terrain). Low rocks and
   placed blocks can be stepped/jumped onto; other solids block and slide.
@@ -95,7 +100,7 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
   Check for Updates and version link: bottom right of the main
-  menu shows "Check for Updates." above "Version 0.9.1 · Build 12."
+  menu shows "Check for Updates." above "Version 0.9.2 · Build 13."
   Down arrow from Exit game reaches Check for Updates, then the
   version link; Up arrow returns through both, Tab and Shift+Tab
   include both in
@@ -360,9 +365,17 @@ between launches.
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
 for new releases. Past calendar-version releases remain unchanged;
 `v2026.12.14.7` is the `0.7.0` initial-development baseline for
-precedence. Current prepared patch release: `v0.9.1`, Build 12.
-Next bug-fix release after `v0.9.1`: `v0.9.2`. Next feature
-release after `v0.9.1`: `v0.10.0`. See `docs/github-naming.md`.
+precedence. Current patch release: `v0.9.2`,
+Build 13. Next bug-fix release after `v0.9.2`: `v0.9.3`. Next
+feature release after `v0.9.2`: `v0.10.0`. See
+`docs/github-naming.md`. Publication gate: the local candidate
+.exe is tested on Windows before publication, with Task Manager
+memory recorded after warm-up, after repeated Options/main-menu
+cycles, and after several minutes idle. Continued growth or an
+unresponsive return blocks publication. GitHub release happens
+only after local evidence and the Windows candidate result pass.
+For v0.9.2, the Windows candidate gate passed and publication was
+authorized on 2026-12-14; see the v0.9.2 section below.
 Version, build, and What's new entries have one source:
 `scripts/systems/version_info.gd` (`VersionInfo` node).
 
@@ -769,3 +782,96 @@ Package evidence is in TEST_REPORT.md.
   source-current skip, previous-version handoff, Check for
   Updates launch/exit/replacement, speech/audio, AccessKit/
   NVDA/JAWS/Narrator, partner playtest, in-person LAN, RAM/exit.
+
+## v0.9.2 (2026-12-14, Build 13)
+
+- SemVer patch release for the Windows v0.9.1 report: Test speech worked, then
+  returning from Options to the main menu announced "New Game." and
+  the game was reported unresponsive at about 177 MB, low CPU.
+- Diagnosis: panel return was not atomic. `show_panel()` first
+  focused and spoke the destination default (New Game. on the main
+  menu, Resume (Escape). on pause); `_close_options()` then silently
+  moved focus to Options. Focus and announcement therefore disagreed
+  in synthetic rendered/headless routes. The old code also chose the
+  first visible panel by list order, left hidden full-screen panels
+  without explicit mouse-input isolation, could record/speak a hidden
+  focused control, and had no watchdog if a button callable aborted
+  with `activation_in_progress` still set. Those states can block
+  activation or mask the intended panel; the exact Windows input
+  sequence remains unverified.
+- Repair: explicit active panel with normalization to exactly one
+  visible/input-active panel; hidden panels are mouse-ignore and
+  cannot retain focus, record intended focus, speak, or activate;
+  atomic `show_panel()` preferred-entry transitions for Options,
+  Help, What's new, Keybinds, Join, show-menu, and return-to-menu;
+  focus and selected-item speech name the same intended entry once;
+  mouse input normalizes stale panels before GUI routing; activation
+  watchdog recovers an aborted activation after 1000 ms. Escape/H
+  scope and selected-item speech are preserved. No Speech Voice
+  button or voice enumeration returns.
+- Leak audit: repeated Options/main-menu and Options/pause Back and
+  Escape cycles, panel rebuild/open/close, speech/Test sound/Test
+  ping/Test music routes, audio players/streams, timers/tweens,
+  signal connections, resources, orphan nodes, static/video memory,
+  and Linux RSS/HWM are measured with post-warmup slope gates.
+  Audio shutdown now prevents late play/boiling calls from appending
+  a second player pool. Announcement/chat/crash logs remain capped;
+  material/mesh/audio caches are finite and flat after warm-up.
+- Evidence: partner conflict check main 2f91a22, Latest v0.9.1,
+  0 open PRs. Backup
+  backups/lakesong-pre-v0.9.2-options-return-focus-2026-12-14.zip,
+  2595524 bytes, 148 entries, contents verified, SHA-256
+  dfface14e2c4e22ff594ae89985a77d3ca62ee1183c74613817766597b6de167.
+  Import/script checks exit 0. Self-test 365 passed, 0 failed,
+  whats_new=6. Leak test exit 0, failures=0, orphans=0 at all 26
+  samples; 1200 Options returns; post-warmup slope objects,
+  resources, nodes, RSS, signals, audio streams, and caches delta 0,
+  static memory +6508 bytes over 200 iterations. Rendered shots
+  exit 0, 13 PNGs, menu_return/menu_return_160 owner and spoken
+  Options. Rendered mouse hover/click after return opened Join.
+  Localhost multiplayer host/client PASS with shared PIN.
+  Windows export exit 0, PE32+ x86-64 GUI, LakeSong.exe
+  109785800 bytes, SHA-256 9986dca8aceaa360dcaaa09ba99634d191b29737bdcd4932ededdb68ed0d74dc; exact updater payload bytes
+  occur once each inside exe.
+- Backup retention: first update with no saved choice asks before
+  Godot-files prompt/download/replacement: Keep latest 1 backup
+  each. / Keep latest 3 backups each. / Keep backups until manual
+  deletion. Each game backup is about 110 MB; choice applies to
+  game and LakeSong-Godot backups, persists in
+  lakesong-updater-settings.json preserving other settings, and
+  can be changed with -ChooseBackupRetention or by editing
+  backup_retention ("1", "3", "manual"). Defer/Escape/X saves no
+  choice, deletes nothing, allows update, asks next update.
+  Pruning only after successful verified backup-creating update,
+  exact dated names beside exe, reparse points skipped. Console
+  prompt equivalent; CheckOnly/noninteractive defers safely.
+  Updater/launch/error/install logs rotate at 256 KiB with one .1
+  copy; exact temp/staging cleanup; updater .old rollback files
+  keep latest one per updater file.
+- Freeze audit: Windows sequence Main menu -> Options -> arrows +
+  Enter on Announcement amount. read "normal", music continued,
+  window/input stopped at 177.1-177.2 MB, CPU near 0. Exact block
+  not reproduced in Linux. Speech remains fully implemented:
+  rapid selected-item TTS coalesces latest within 120 ms, native
+  DisplayServer interrupt replaces separate stop/speak pair, UI
+  move sound coalesces, settings save debounces 300 ms, focus
+  guard no longer recursively records unchanged focus each frame,
+  long-frame/slow-TTS/focus events use capped crash log. Music,
+  Test speech/sound/ping/music, buses/toggles/sliders preserved.
+- Windows candidate evidence: candidate
+  LakeSong-0.9.2-13-C02-retention-freeze-1.exe is byte-identical to
+  LakeSong.exe (109785800 bytes, SHA-256
+  9986dca8aceaa360dcaaa09ba99634d191b29737bdcd4932ededdb68ed0d74dc).
+  The Announcement amount freeze was reported fixed. Task Manager
+  after cycles showed Godot Engine 155.6 MB. Windows video showed
+  responsive Options/Announcement amount cycles with Godot Engine
+  memory samples 185.3, 187.0, 187.7, 192.5, 190.1, and 187.1 MB,
+  then normal exit with the process gone. Retention prompt video
+  verified prompt order, deferral reappearance, Keep latest 3
+  backups each. saved choice, and third-run prompt suppression.
+  Publication was authorized after this evidence.
+- Unverified: actual backup pruning after a successful
+  backup-creating update, AccessKit/NVDA/JAWS/Narrator, partner
+  playtest/blind playability, and in-person LAN. Sandbox RSS is
+  not Windows proof.
+

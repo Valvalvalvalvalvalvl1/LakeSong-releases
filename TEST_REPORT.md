@@ -1658,3 +1658,187 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
   minimize/restore/maximize, source-current skip, previous-version
   handoff, Check for Updates, speech/audio, AccessKit/NVDA/JAWS/
   Narrator, partner playtest, in-person LAN, Windows RAM/exit.
+
+## v0.9.2 Build 13 Options return/focus/leak audit (2026-12-14, first candidate; superseded)
+
+- Partner conflict check before edits: GitHub main
+  2f91a22df56cdd1be07125a49869bd29eb28227f, Latest v0.9.1,
+  0 open PRs, no partner/newer/conflicting work found.
+- Backup before edits:
+  backups/lakesong-pre-v0.9.2-options-return-focus-2026-12-14.zip,
+  2595524 bytes, 148 entries, timestamp
+  2026-12-14T19:33:15-06:00, testzip None, required files present
+  and byte-identical to pre-edit canonical files, SHA-256
+  dfface14e2c4e22ff594ae89985a77d3ca62ee1183c74613817766597b6de167.
+- Windows evidence: v0.9.1 Test speech worked; Options at 160%
+  traversed to Back to main menu (Escape).; main menu announced
+  "New Game."; game reported unresponsive; Task Manager Godot
+  about 177 MB, low CPU. Exact post-return input sequence and
+  foreground state were not established.
+- Reproduction before repair, rendered Linux/Xvfb and headless
+  synthetic Input.parse_input_event at 1280x720, 160% text:
+  main Options -> Test speech -> Back left MainMenuPanel visible,
+  focus owner Options., announcement New Game.; Down moved to
+  Help (H)., proving focus/announcement disagreement. Main Options
+  Escape repeated it. Pause Options Back/Escape left focus Options.
+  with announcement Resume (Escape).. Arrows/Tab worked in Linux;
+  complete Windows unresponsiveness was not reproduced. Linux TTS
+  synth errors are sandbox speech absence, not Windows evidence.
+- Root cause: non-atomic return. show_panel focused/spoke the
+  destination default, then _close_options silently refocused the
+  remembered Options. entry. Related softlock states: first-visible
+  panel list order could mask the intended panel; hidden full-screen
+  panels had no explicit mouse-ignore state; hidden controls could
+  record intended focus and speak; activation_in_progress had no
+  watchdog if a callable aborted. Any of those can leave activation
+  blocked or input routed to the wrong panel.
+- Repair: explicit active_panel normalization to exactly one
+  visible/input-active panel before keyboard/mouse/focus/activation;
+  hidden panels mouse-ignore, focus released, hidden focus/speech/
+  activation rejected; atomic preferred-entry show_panel transitions
+  for Options/Help/What's new/Keybinds/Join/show-menu/return-menu;
+  intended entry focused and announced once; activation watchdog
+  1000 ms; audio shutdown late-call player-pool guard. Separate
+  menu/system nodes, selected-item speech, Escape/H scope preserved;
+  no Speech Voice button/voice enumeration.
+- Import exit 0. Script checks exit 0: scripts/main.gd,
+  scripts/menus/menu_system.gd, scripts/systems/input_system.gd,
+  scripts/systems/network_system.gd,
+  scripts/systems/version_info.gd, scripts/audio.gd,
+  scripts/tests/test_runner.gd.
+- Self-test exit 0: SELFTEST RESULT: 364 passed, 0 failed.
+  VERSIONLINK text=Version 0.9.2 · Build 13. whats_new=5.
+  OPTIONSRETURN active=MainMenuPanel owner=Options. spoken=Options.
+  New checks cover main/pause Back and Escape, Test speech, arrows,
+  Tab/Shift+Tab, Enter/Space, stale multiple-visible panels, hidden
+  button activation, and activation watchdog.
+- Leak test exit 0: LEAKTEST RESULT failures=0 []; LEAKTEST DONE.
+  26 samples, orphans=0 at every sample. Baseline rss_kb=663328
+  hwm_kb=914856 objects=2775 resources=56 nodes=598
+  static_mem=46136077. Options route: 3x100 iterations, each main
+  Back/Escape and pause Back/Escape = 1200 returns, Test speech and
+  Test sound/ping/music cues, periodic help/inventory/campfire/log/
+  keybind rebuilds. options_return_0 rss_kb=722348 objects=3038
+  resources=56 nodes=662 static_mem=56700421;
+  options_return_2 rss_kb=722348 objects=3038 resources=56
+  nodes=662 static_mem=56706929. Slope over 200 iterations/800
+  returns: objects/resources/nodes/RSS/signal_connections/
+  audio_streams/mat_cache/mesh_cache/timers/tweens delta=0;
+  static_mem delta=6508 bytes (3254 per 100 iterations).
+  Final rss_kb=722476 hwm_kb=914856 objects=3176 resources=56
+  nodes=670 orphans=0 static_mem=59759473 video/texture/buffer=0
+  in headless rendering, log=50, chat_lines=100, crash_lines=40,
+  audio_children=12, audio_players=10, audio_streams=24,
+  mat_cache=37, mesh_cache=29, signal_connections=2993, timers=1,
+  tweens=0. Linux editor/headless RSS/HWM and static_max are
+  sandbox measurements, not Windows RAM proof. No exit leak warning
+  appeared in self-test/leak logs.
+- Screenshots exit 0, 13 PNGs. menu_return and menu_return_160:
+  panel=MainMenuPanel owner=Options. spoken=Options.
+  announce_visible=true; inspected focus outline, announcement,
+  Check for Updates, Version 0.9.2 Build 13. Xvfb V-Sync/audio/TTS
+  errors are sandbox limits.
+- Rendered mouse route exit 0 at 160%: before owner=Options.
+  spoken=Options.; hover Join Game. spoke Join Game.; click opened
+  JoinPanel owner=Join with PIN. spoken=Join with PIN.
+- Localhost multiplayer, clean client copy and separate homes,
+  shared PIN: host exit 0, client exit 0, present_pin ok=true,
+  MPTEST HOST PASS, MPTEST CLIENT PASS, dry_grass=1 and wooden/
+  stone blocks synced. Discovery broadcast err=1 in sandbox;
+  in-person LAN/PIN discovery not claimed.
+- First-candidate Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109752136 bytes, SHA-256 465e08c5b8d2792008f65c236e33c5a870d19f4fb0345056adca62e31eee2974. Exact
+  LakeSong-Updater.bat (1010 bytes), LakeSong-Updater.ps1
+  (83538 bytes), and LakeSong-Updater.vbs (1374 bytes) payload
+  bytes verified inside exe, one occurrence each.
+- Windows publication gate: local candidate .exe tested on Windows
+  before publication; Task Manager memory after warm-up, repeated
+  Options/main-menu cycles, and several minutes idle; continued
+  growth or unresponsive return blocks publication; GitHub release
+  only after local evidence and Windows candidate result pass.
+- First candidate was superseded by the retention/freeze candidate
+  below after the Windows Announcement amount freeze report.
+
+
+## v0.9.2 backup retention + Announcement amount freeze audit (2026-12-14)
+
+- Partner check before edit: main 2f91a22df56cdd1be07125a49869bd29eb28227f,
+  Latest v0.9.1, 0 open PRs, no partner/newer/conflicting work.
+- Pre-edit backup backups/lakesong-pre-v0.9.2-backup-retention-2026-12-14.zip,
+  2026-12-14 19:45:19 CST, 2929935 bytes, 155 entries, testzip None,
+  every entry byte-identical to canonical file, SHA-256
+  4cc3d41ca5fd8112e2583c1c53b8aa5f838e4826b02bd1a1bbe6b70457a8cef1.
+- Retention: first update prompt before Godot-files prompt/download/
+  replacement; Keep latest 1 / 3 / manual; about 110 MB each;
+  Defer/Escape/X no save/no deletion/asks next update; persisted
+  backup_retention preserving unknown/existing settings;
+  -ChooseBackupRetention changes later; console equivalent;
+  CheckOnly/noninteractive safe defer. Prune only after successful
+  verified backup-creating update, exact dated game/source names,
+  parent/reparse checks, failure logged without rollback. Logs
+  rotate 256 KiB + one .1; stale exact temp/staging cleanup;
+  updater .old keep latest one per file.
+- Static retention audit exit 0: STATIC RETENTION AUDIT 32 passed,
+  0 failed. Includes prompt/settings/prune/log/protected-property/
+  PS5.1 checks and temp-folder simulation keep 1/3/manual,
+  unrelated/current/save preservation, invalid setting handling.
+  No PowerShell runtime in sandbox at that stage; Windows prompt
+  behavior was verified later, while actual pruning remains
+  unverified.
+- Freeze sequence: Main menu -> Options -> arrows + Enter on
+  Announcement amount.; read normal; music continued; window
+  could not move/close, Alt+Tab no effect, Task Manager close;
+  177.1-177.2 MB, CPU near 0. Exact main-thread block not
+  reproduced in Linux. Audit found rapid focus TTS stop/speak
+  pairs, settings save on every apply, per-frame recursive focus
+  recording, and UI sound per focus as blocking/thrash risks.
+  Repair preserves working speech/music/audio: 120 ms latest-only
+  TTS coalescing, native DisplayServer interrupt single call,
+  explicit stop only for Stop speech/Speech Off, 80 ms UI-move
+  coalescing, 300 ms settings-save debounce, unchanged-focus
+  guard cache, capped long-frame/slow-TTS/window-focus log.
+- Regression: announcement amount enter cycles speech settings
+  focus PASS (minimal/normal/verbose synthetic Enter, focus kept,
+  last_spoken exact, debounced settings file verified).
+- Import/script checks exit 0. Self-test exit 0: 365 passed,
+  0 failed, whats_new=6. Leak exit 0, 26 samples orphans=0,
+  options_return_0 objects=3049 rss_kb=1095496 static=57112106;
+  options_return_2 objects=3050 rss_kb=1095496 static=57120194;
+  final objects=3180 nodes=671 orphans=0 static=60155070;
+  LEAKTEST RESULT failures=0 []; LEAKTEST DONE.
+- Shots exit 0; menu_return/menu_return_160 owner/spoken Options.
+  Localhost MP host/client exit 0, present_pin ok=true, PASS/PASS.
+- Export exit 0 PE32+ x86-64 GUI, 109785800 bytes, SHA-256
+  9986dca8aceaa360dcaaa09ba99634d191b29737bdcd4932ededdb68ed0d74dc;
+  exact updater payloads once each, ps1 98116 bytes.
+- At that stage publication was blocked pending Windows candidate
+  gate/user authorization; both were completed later.
+
+
+## v0.9.2 publication finalization (2026-12-14)
+
+- Partner/conflict check before finalization edits: GitHub main
+  2f91a22df56cdd1be07125a49869bd29eb28227f, Latest v0.9.1,
+  0 open PRs, no partner/newer/conflicting work found.
+- Backup before finalization edits:
+  backups/lakesong-pre-v0.9.2-publication-finalize-2026-12-14-202936.zip,
+  3012438 bytes, 7 entries, contents verified with unzip -t,
+  SHA-256 6465857f553488065fbff752aa1db9d3ce22c178be4a929630466aa33831ee33.
+- Final executable: LakeSong.exe, 109785800 bytes, SHA-256
+  9986dca8aceaa360dcaaa09ba99634d191b29737bdcd4932ededdb68ed0d74dc,
+  byte-identical to candidate
+  LakeSong-0.9.2-13-C02-retention-freeze-1.exe.
+- Windows evidence: Announcement amount freeze reported fixed;
+  Task Manager after cycles showed Godot Engine 155.6 MB; video
+  showed responsive Options/Announcement amount cycles, Godot
+  Engine memory samples 185.3, 187.0, 187.7, 192.5, 190.1, and
+  187.1 MB, normal exit, and process gone after exit. Retention
+  prompt video verified prompt order, deferral reappearance,
+  Keep latest 3 backups each. saved choice, and third-run prompt
+  suppression.
+- Publication was authorized by the user on 2026-12-14 after the
+  Windows candidate evidence. This finalization step did not
+  commit or publish.
+- Still unverified: actual backup pruning after a successful
+  backup-creating update, AccessKit/NVDA/JAWS/Narrator, partner
+  playtest/blind playability, and in-person LAN.
