@@ -19,9 +19,6 @@ const LOG_MAX := 50
 var announce_amount:
 	get: return host.announce_amount
 	set(value): host.announce_amount = value
-var speech_voice_id:
-	get: return host.speech_voice_id
-	set(value): host.speech_voice_id = value
 var speech_enabled:
 	get: return host.speech_enabled
 	set(value): host.speech_enabled = value
@@ -88,9 +85,6 @@ var hud_label:
 var hud_panel:
 	get: return host.hud_panel
 	set(value): host.hud_panel = value
-var announce_panel:
-	get: return host.announce_panel
-	set(value): host.announce_panel = value
 var menu_panel:
 	get: return host.menu_panel
 	set(value): host.menu_panel = value
@@ -771,6 +765,12 @@ func _run_selftest() -> void:
 	for b in options_panel.find_children("", "Button", true, false):
 		option_labels.append(b.text)
 	check.call("options has speech on toggle", option_labels.has("Speech: On."))
+	check.call("options has no speech voice button", not option_labels.has("Speech voice."))
+	check.call("options keeps test speech", option_labels.has("Test speech."))
+	var option_slider_names: Array[String] = []
+	for option_slider in options_panel.find_children("", "HSlider", true, false):
+		option_slider_names.append(option_slider.accessibility_name)
+	check.call("options keeps speech rate volume", option_slider_names.has("Speech rate.") and option_slider_names.has("Speech volume."))
 	check.call("options has stop current speech K", option_labels.has("Stop current speech (K)."))
 	check.call("options has no ambiguous stop speech", not option_labels.has("Stop speech."))
 	var spoken_before = speech_spoken_count
@@ -814,15 +814,17 @@ func _run_selftest() -> void:
 		set_speech_enabled(prior_speech_enabled)
 	else:
 		_save_settings()
-	# Voice setting persists.
-	var prior_voice = speech_voice_id
-	speech_voice_id = "selftest-voice"
+	# Removed Speech Voice selection sanitizes old settings; speech
+	# itself remains and uses the default system voice with no
+	# voice-list enumeration in game code (static grep in report).
+	var voice_cfg = ConfigFile.new()
+	voice_cfg.load(SETTINGS_PATH)
+	voice_cfg.set_value("s", "speech_voice_id", "old-selftest-voice")
+	voice_cfg.save(SETTINGS_PATH)
 	_save_settings()
-	speech_voice_id = ""
-	_load_settings()
-	check.call("speech voice setting persists", speech_voice_id == "selftest-voice")
-	speech_voice_id = prior_voice
-	_save_settings()
+	var voice_cfg_after = ConfigFile.new()
+	voice_cfg_after.load(SETTINGS_PATH)
+	check.call("old speech voice setting sanitized", not voice_cfg_after.has_section_key("s", "speech_voice_id"))
 
 	# Focus-loss regression: rapid Enter must never deselect a menu, and
 	# null focus in any panel recovers by keyboard alone, no mouse.
@@ -1577,7 +1579,7 @@ func _run_selftest() -> void:
 	var acc_help_text = " ".join(help_box.find_children("", "Button", true, false).map(func(b: Variant) -> String: return b.text))
 	check.call("princeton help accessibility entry", acc_help_text.contains("only selected item is spoken") and acc_help_text.contains("Text size"))
 
-	# v0.8.1 version/build link and What's new popup: explicit
+	# v0.8.2 version/build link and What's new popup: explicit
 	# keyboard acceptance routes, not only code-text presence.
 	if not speech_enabled:
 		set_speech_enabled(true)
@@ -1593,12 +1595,56 @@ func _run_selftest() -> void:
 	var version_rect = version_link_button.get_global_rect()
 	var announce_rect = announce_label.get_global_rect()
 	var version_focus_style = version_link_button.get_theme_stylebox("focus") as StyleBoxFlat
-	check.call("version info single source v0.8.1 build 9", version_info.VERSION == "0.8.1" and version_info.BUILD == 9 and version_info.TAG == "v0.8.1" and version_info.display_text() == "Version 0.8.1 · Build 9.")
+	check.call("version info single source v0.8.2 build 10", version_info.VERSION == "0.8.2" and version_info.BUILD == 10 and version_info.TAG == "v0.8.2" and version_info.display_text() == "Version 0.8.2 · Build 10.")
 	check.call("version link bottom right clear of announcement", version_link_button.anchor_left == 1.0 and version_link_button.anchor_right == 1.0 and version_link_button.anchor_top == 1.0 and version_link_button.anchor_bottom == 1.0 and version_link_button.offset_right < 0.0 and version_link_button.offset_bottom < 0.0 and not version_rect.intersects(announce_rect))
-	check.call("version link after exit in menu order", version_entry_names == ["New Game.", "Join Game.", "Options.", "Help (H).", "Exit game.", "Version 0.8.1 · Build 9."] and menu_buttons[4].text == "Exit game." and menu_buttons[5] == version_link_button)
-	check.call("version link accessible name role value focus", version_link_button.accessibility_name == "Version 0.8.1 · Build 9." and version_link_button.accessibility_description.contains("Link button") and version_link_button.accessibility_description.contains("version 0.8.1, build 9") and version_focus_style != null and version_focus_style.border_width_left >= 3)
+	check.call("version link after exit in menu order", version_entry_names == ["New Game.", "Join Game.", "Options.", "Help (H).", "Exit game.", "Version 0.8.2 · Build 10."] and menu_buttons[4].text == "Exit game." and menu_buttons[5] == version_link_button)
+	check.call("version link accessible name role value focus", version_link_button.accessibility_name == "Version 0.8.2 · Build 10." and version_link_button.accessibility_description.contains("Link button") and version_link_button.accessibility_description.contains("version 0.8.2, build 10") and version_focus_style != null and version_focus_style.border_width_left >= 3)
 	var whats_new_text = " ".join(version_info.whats_new_entries())
-	check.call("whats new v0.8.1 updater stall only", version_info.whats_new_entries().size() == 4 and whats_new_text.contains("0.8.1, Build 9") and whats_new_text.contains("30 seconds") and whats_new_text.contains("3 attempts") and whats_new_text.contains("below 1%") and whats_new_text.contains("Godot-files prompt") and not whats_new_text.contains("Win98"))
+	check.call("whats new v0.8.2 layout restore voice announcement", version_info.whats_new_entries().size() == 7 and whats_new_text.contains("0.8.2, Build 10") and whats_new_text.contains("layout fills") and whats_new_text.contains("taskbar") and whats_new_text.contains("Alt-Tab") and whats_new_text.contains("Focus returns") and whats_new_text.contains("all changes since the last update") and whats_new_text.contains("Removed the Speech Voice button") and whats_new_text.contains("default system voice") and whats_new_text.contains("Removed the large bottom announcement bar") and not whats_new_text.contains("Win98"))
+	# Plain-text changelog since last update on device.
+	var changelog_skipped = version_info.changelog_text("0.7.0")
+	var changelog_from_080 = version_info.changelog_text("0.8.0")
+	var changelog_same = version_info.changelog_text("0.8.2")
+	var changelog_unknown = version_info.changelog_text("")
+	check.call("changelog skipped versions grouped", changelog_skipped.contains("Version 0.8.0") and changelog_skipped.contains("Version 0.8.1") and changelog_skipped.contains("Version 0.8.2") and changelog_skipped.contains("Added:") and changelog_skipped.contains("Improved:") and changelog_skipped.contains("Fixed:") and changelog_skipped.contains("Removed: The Speech Voice button") and changelog_skipped.contains("Removed: The large bottom announcement bar") and changelog_skipped.contains("Restored: The earlier announcement display"))
+	check.call("changelog since 0.8.0 excludes 0.8.0", not changelog_from_080.contains("Version 0.8.0") and changelog_from_080.contains("Version 0.8.1") and changelog_from_080.contains("Version 0.8.2"))
+	check.call("changelog same version no new", changelog_same.contains("No new additions since the last update") and changelog_same.contains("Version 0.8.2"))
+	check.call("changelog unknown current only", changelog_unknown.contains("Previous version unknown") and changelog_unknown.contains("Version 0.8.2") and not changelog_unknown.contains("Version 0.8.1"))
+	var changelog_banned = [".gd", ".ps1", ".exe", ".txt", "scripts/", "function", "SHA", "hash", "TableLayout", "WS_MINIMIZEBOX", "user://"]
+	var changelog_plain = true
+	for banned in changelog_banned:
+		if changelog_skipped.contains(banned):
+			changelog_plain = false
+	check.call("changelog plain no code file refs", changelog_plain)
+	var changelog_cfg_path = "user://lakesong_changelog_test.cfg"
+	var changelog_record_path = "user://lakesong-previous-version-test.txt"
+	var changelog_doc_path = "user://LakeSong-changes-test.txt"
+	for test_path in [changelog_cfg_path, changelog_record_path, changelog_doc_path]:
+		if FileAccess.file_exists(test_path):
+			DirAccess.remove_absolute(ProjectSettings.globalize_path(test_path))
+	var record_file = FileAccess.open(changelog_record_path, FileAccess.WRITE)
+	record_file.store_string("v0.8.0\n")
+	record_file.close()
+	version_info.settings_path_override = changelog_cfg_path
+	version_info.updater_record_path_override = changelog_record_path
+	version_info.changelog_path_override = changelog_doc_path
+	check.call("changelog tracking updater record", version_info.record_launch() == "0.8.0" and version_info.previous_version == "0.8.0")
+	check.call("changelog tracking same relaunch retains previous", version_info.record_launch() == "0.8.0")
+	var changelog_opened_path = [""]
+	version_info.shell_open_override = func(path: String) -> bool:
+		changelog_opened_path[0] = path
+		return true
+	var changelog_open_result: Dictionary = version_info.open_changelog()
+	var changelog_doc_text = FileAccess.get_file_as_string(changelog_doc_path)
+	check.call("changelog open mock writes grouped txt", bool(changelog_open_result["ok"]) and changelog_opened_path[0] == changelog_doc_path and changelog_doc_text.contains("Version 0.8.1") and changelog_doc_text.contains("Version 0.8.2") and not changelog_doc_text.contains("Version 0.8.0"))
+	version_info.shell_open_override = func(_path: String) -> bool: return false
+	var changelog_error_result: Dictionary = version_info.open_changelog()
+	check.call("changelog open error reported", not bool(changelog_error_result["ok"]) and str(changelog_error_result["message"]).contains("could not be opened"))
+	version_info.shell_open_override = Callable()
+	version_info.settings_path_override = ""
+	version_info.updater_record_path_override = ""
+	version_info.changelog_path_override = ""
+	version_info.previous_version = ""
 	# Down from Exit game reaches link and speaks selected item only;
 	# Up returns to Exit game.
 	reset_lock.call()
@@ -1606,7 +1652,7 @@ func _run_selftest() -> void:
 	Input.parse_input_event(make_key.call(KEY_DOWN))
 	await get_tree().process_frame
 	await get_tree().process_frame
-	check.call("down exit reaches version link speaks", get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.1 · Build 9.")
+	check.call("down exit reaches version link speaks", get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.2 · Build 10.")
 	Input.parse_input_event(make_key.call(KEY_UP))
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1624,7 +1670,7 @@ func _run_selftest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check.call("shift tab version returns exit", owner_text.call() == "Exit game.")
-	focus_text.call(menu_panel, "Version 0.8.1")
+	focus_text.call(menu_panel, "Version 0.8.2")
 	Input.parse_input_event(make_key.call(KEY_TAB))
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -1653,10 +1699,31 @@ func _run_selftest() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	var whats_new_entries = _panel_entries(whats_new_panel)
-	check.call("enter version opens whats new focused", whats_new_panel.visible and whats_new_entries.size() == 5 and get_viewport().gui_get_focus_owner() == whats_new_entries[0] and last_spoken == "What's new in this update. Version 0.8.1 · Build 9.")
+	check.call("enter version opens whats new focused", whats_new_panel.visible and whats_new_entries.size() == 9 and get_viewport().gui_get_focus_owner() == whats_new_entries[0] and last_spoken == "What's new in this update. Version 0.8.2 · Build 10.")
 	check.call("whats new heading entries close accessible", whats_new_panel.accessibility_name == "What's new in this update panel." and whats_new_box.get_node("Title").text == "What's new in this update" and _entry_text(whats_new_entries[-1]) == "Close what's new (Escape)." and whats_new_entries[0].accessibility_description.contains("What's new entry"))
+	var changelog_link = whats_new_entries[-2]
+	check.call("changelog link accessible", _entry_text(changelog_link).begins_with("Open all changes") and changelog_link.accessibility_name.begins_with("Open all changes") and changelog_link.accessibility_description.contains("Link button") and changelog_link.accessibility_description.contains("plain text document"))
+	version_info.changelog_path_override = "user://LakeSong-changes-link-test.txt"
+	version_info.shell_open_override = func(_path: String) -> bool: return true
+	reset_lock.call()
+	focus_text.call(whats_new_panel, "Open all changes")
+	Input.parse_input_event(make_key.call(KEY_ENTER))
+	var changelog_enter_release = InputEventKey.new()
+	changelog_enter_release.keycode = KEY_ENTER
+	changelog_enter_release.pressed = false
+	Input.parse_input_event(changelog_enter_release)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check.call("changelog link enter opens focus returns", whats_new_panel.visible and get_viewport().gui_get_focus_owner() == changelog_link and last_spoken.contains("Opened all changes"))
+	version_info.shell_open_override = func(_path: String) -> bool: return false
+	reset_lock.call()
+	(changelog_link as Button).pressed.emit()
+	await get_tree().process_frame
+	check.call("changelog link error announced focus returns", get_viewport().gui_get_focus_owner() == changelog_link and last_spoken.contains("could not be opened"))
+	version_info.shell_open_override = Callable()
+	version_info.changelog_path_override = ""
 	_input(make_key.call(KEY_ESCAPE))
-	check.call("escape whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.1 · Build 9.")
+	check.call("escape whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.2 · Build 10.")
 	# Space opens; Close button returns focus to link.
 	reset_lock.call()
 	Input.parse_input_event(make_key.call(KEY_SPACE))
@@ -1670,7 +1737,7 @@ func _run_selftest() -> void:
 	reset_lock.call()
 	focus_text.call(whats_new_panel, "Close what's new (Escape).")
 	(get_viewport().gui_get_focus_owner() as Button).pressed.emit()
-	check.call("close whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.1 · Build 9.")
+	check.call("close whats new returns version focus", menu_panel.visible and get_viewport().gui_get_focus_owner() == version_link_button and last_spoken == "Version 0.8.2 · Build 10.")
 	# Mouse activation signal route opens same popup; H still only
 	# toggles help and Escape from help returns to What's new.
 	reset_lock.call()
@@ -1790,7 +1857,7 @@ func _run_selftest() -> void:
 	_input(make_key.call(KEY_ESCAPE))
 	check.call("repair escape options returns pause options entry", pause_panel.visible and owner_text.call() == "Options.")
 	_input(make_key.call(KEY_ESCAPE))
-	check.call("repair escape pause resumes announcement visible", not any_panel_open() and announce_panel.visible)
+	check.call("repair escape pause resumes announcement visible", not any_panel_open() and announce_label.visible)
 	in_game = false
 	reset_lock.call()
 	show_menu()
@@ -1825,7 +1892,7 @@ func _run_selftest() -> void:
 			if repair_panel_rect.position.x < repair_viewport.position.x - 1.0 or repair_panel_rect.end.x > repair_viewport.end.x + 1.0 or repair_panel_rect.position.y < repair_viewport.position.y - 1.0 or repair_panel_rect.end.y > repair_viewport.end.y + 1.0:
 				readability_ok = false
 				readability_detail += " panelrect:%s:%s:%s" % [repair_panel.name, str(repair_panel_rect), str(repair_viewport)]
-			if repair_panel != menu_panel and announce_panel.visible:
+			if repair_panel != menu_panel and announce_label.visible:
 				readability_ok = false
 				readability_detail += " announce-overlap:%s" % repair_panel.name
 			var repair_scroll_rect = repair_scroll.get_global_rect()
@@ -1834,7 +1901,7 @@ func _run_selftest() -> void:
 				readability_detail += " scrollrect:%s:%s" % [repair_panel.name, str(repair_scroll_rect)]
 			if repair_panel == menu_panel:
 				var repair_version_rect = version_link_button.get_global_rect()
-				var repair_announce_rect = announce_panel.get_global_rect()
+				var repair_announce_rect = announce_label.get_global_rect()
 				var repair_hud_rect = hud_panel.get_global_rect()
 				if repair_version_rect.position.x < repair_viewport.position.x - 1.0 or repair_version_rect.end.x > repair_viewport.end.x + 1.0 or repair_version_rect.end.y > repair_viewport.end.y + 1.0 or repair_version_rect.intersects(repair_announce_rect) or repair_panel_rect.intersects(repair_announce_rect):
 					readability_ok = false
@@ -1877,11 +1944,12 @@ func _run_selftest() -> void:
 				repair_max_text_ok = false
 				print("FAILDETAIL long text ", _entry_text(repair_text_entry).length(), " ", _entry_text(repair_text_entry))
 	check.call("repair help whatsnew entries shortened max 130", repair_max_text_ok)
-	check.call("repair hud announcement readable backing wrap", hud_panel != null and announce_panel != null and hud_panel.get_theme_stylebox("panel") != null and announce_panel.get_theme_stylebox("panel") != null and hud_label.autowrap_mode != TextServer.AUTOWRAP_OFF and announce_label.autowrap_mode != TextServer.AUTOWRAP_OFF)
+	print("ANNOUNCE rect=%s parent=%s shadow=%s clip=%s" % [str(announce_label.get_global_rect()), announce_label.get_parent().get_class(), str(announce_label.get_theme_color("font_shadow_color")), str(announce_label.clip_contents)])
+	check.call("announcement plain label restored wrap shadow", hud_panel != null and announce_label != null and announce_label.get_parent() is CanvasLayer and announce_label.autowrap_mode != TextServer.AUTOWRAP_OFF and announce_label.get_theme_color("font_shadow_color").a > 0.0 and announce_label.get_global_rect().end.y <= get_viewport().get_visible_rect().end.y + 1.0 and announce_label.get_global_rect().position.x == 18.0)
 	show_panel(help_panel)
-	check.call("repair announcement hidden under help no overlap", not announce_panel.visible)
+	check.call("repair announcement hidden under help no overlap", not announce_label.visible)
 	hide_panels()
-	check.call("repair announcement returns gameplay", announce_panel.visible)
+	check.call("repair announcement returns gameplay", announce_label.visible)
 	print("READABILITY scales=0.8,1.0,1.2,1.4,1.6 detail=%s" % readability_detail)
 
 	# Updater self-install: embedded payload installs/updates the
@@ -2176,7 +2244,7 @@ func _take_shots() -> void:
 		var img = get_viewport().get_texture().get_image()
 		var path = "res://screenshots/%s.png" % shot[0]
 		var err = img.save_png(path)
-		print("SHOT %s err=%d size=%s panel=%s announce_visible=%s" % [shot[0], err, str(img.get_size()), str(_visible_panel().name if _visible_panel() else "none"), str(announce_panel.visible)])
+		print("SHOT %s err=%d size=%s panel=%s announce_visible=%s" % [shot[0], err, str(img.get_size()), str(_visible_panel().name if _visible_panel() else "none"), str(announce_label.visible)])
 	host.text_scale = 1.0
 	_apply_settings()
 	print("SHOTS DONE")
