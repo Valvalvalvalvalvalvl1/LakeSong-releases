@@ -117,6 +117,48 @@ $script:LastShownPercent = -1
 if ($script:GuiMode) {
     Add-Type -AssemblyName System.Windows.Forms
     Add-Type -AssemblyName System.Drawing
+    # Borderless Win98 frame removes the native minimize/system-menu
+    # styles even when MinimizeBox is true, which can leave the
+    # taskbar button unable to restore the window. This native Form
+    # subclass restores WS_MINIMIZEBOX | WS_SYSMENU and handles
+    # SC_MINIMIZE/SC_RESTORE explicitly; download work continues in
+    # Pump-Ui while minimized.
+    if (-not ('LakeSongUpdaterForm' -as [type])) {
+        Add-Type -ReferencedAssemblies System.Windows.Forms -TypeDefinition @'
+using System;
+using System.Windows.Forms;
+public class LakeSongUpdaterForm : Form {
+    private const int WS_MINIMIZEBOX = 0x00020000;
+    private const int WS_SYSMENU = 0x00080000;
+    private const int WM_SYSCOMMAND = 0x0112;
+    private const int SC_MINIMIZE = 0xF020;
+    private const int SC_RESTORE = 0xF120;
+    protected override CreateParams CreateParams {
+        get {
+            CreateParams cp = base.CreateParams;
+            cp.Style |= WS_MINIMIZEBOX | WS_SYSMENU;
+            return cp;
+        }
+    }
+    protected override void WndProc(ref Message m) {
+        if (m.Msg == WM_SYSCOMMAND) {
+            int cmd = m.WParam.ToInt32() & 0xFFF0;
+            if (cmd == SC_MINIMIZE) {
+                WindowState = FormWindowState.Minimized;
+                return;
+            }
+            if (cmd == SC_RESTORE) {
+                WindowState = FormWindowState.Normal;
+                Show();
+                Activate();
+                return;
+            }
+        }
+        base.WndProc(ref m);
+    }
+}
+'@
+    }
     # No EnableVisualStyles: classic raised/sunken bevels, dotted
     # focus rectangle, and segmented ProgressBar blocks.
     $Teal = [System.Drawing.Color]::FromArgb(0, 134, 137)      # #008689
@@ -130,10 +172,12 @@ if ($script:GuiMode) {
     $script:Win98NormalSize = New-Object System.Drawing.Size(520, 300)
     $script:Win98MaxSize = New-Object System.Drawing.Size(760, 520)
     $script:Win98Maximized = $false
+    $script:Win98Minimized = $false
+    $script:Win98RestoreSize = $script:Win98NormalSize
     $script:DragOffset = $null
     $script:ResizeStart = $null
 
-    $script:Form = New-Object System.Windows.Forms.Form
+    $script:Form = New-Object LakeSongUpdaterForm
     $script:Form.Text = 'LakeSong Updater'
     $script:Form.AccessibleName = 'LakeSong Updater'
     $script:Form.AccessibleDescription = 'LakeSong update progress window. Current status: Checking for Updates.'
@@ -151,6 +195,8 @@ if ($script:GuiMode) {
     $script:Form.BackColor = $Gray
     $script:Form.ForeColor = $Black
     $script:Form.Font = New-Object System.Drawing.Font('Tahoma', 11)
+    $script:Form.ResizeRedraw = $true
+    $script:Form.DoubleBuffered = $true
     # White/black raised bevel around the window body (decorative).
     $script:Form.Add_Paint({
         param($sender, $e)
@@ -159,12 +205,43 @@ if ($script:GuiMode) {
         $e.Graphics.DrawRectangle([System.Drawing.Pens]::Black, 1, 1, $r.Width - 3, $r.Height - 3)
     })
 
+    # Root/content TableLayoutPanels distribute extra height at the
+    # capped maximized size instead of leaving a vast empty middle.
+    $script:RootLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $script:RootLayout.Dock = 'Fill'
+    $script:RootLayout.Margin = New-Object System.Windows.Forms.Padding(0)
+    $script:RootLayout.Padding = New-Object System.Windows.Forms.Padding(4)
+    $script:RootLayout.ColumnCount = 1
+    $script:RootLayout.RowCount = 2
+    [void]$script:RootLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+    [void]$script:RootLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 34)))
+    [void]$script:RootLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
+    $script:RootLayout.BackColor = $Gray
+    $script:RootLayout.TabStop = $false
+    $script:RootLayout.AccessibleName = 'Updater layout'
+    $script:Form.Controls.Add($script:RootLayout)
+
+    $script:ContentLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $script:ContentLayout.Dock = 'Fill'
+    $script:ContentLayout.Margin = New-Object System.Windows.Forms.Padding(0)
+    $script:ContentLayout.Padding = New-Object System.Windows.Forms.Padding(24, 8, 24, 14)
+    $script:ContentLayout.ColumnCount = 1
+    $script:ContentLayout.RowCount = 5
+    [void]$script:ContentLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+    foreach ($RowPercent in @(16, 10, 15, 39, 20)) {
+        [void]$script:ContentLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', $RowPercent)))
+    }
+    $script:ContentLayout.BackColor = $Gray
+    $script:ContentLayout.TabStop = $false
+    $script:ContentLayout.AccessibleName = 'Updater content layout'
+    $script:RootLayout.Controls.Add($script:ContentLayout, 0, 1)
+
     # Title strip: teal-to-sky gradient (decorative paint), white
     # title text, gray native glyph buttons.
     $script:TitlePanel = New-Object System.Windows.Forms.Panel
-    $script:TitlePanel.Location = New-Object System.Drawing.Point(4, 4)
-    $script:TitlePanel.Size = New-Object System.Drawing.Size(512, 30)
-    $script:TitlePanel.Anchor = 'Top, Left, Right'
+    $script:TitlePanel.Dock = 'Fill'
+    $script:TitlePanel.Margin = New-Object System.Windows.Forms.Padding(0)
+    $script:TitlePanel.ResizeRedraw = $true
     $script:TitlePanel.TabStop = $false
     $script:TitlePanel.AccessibleName = 'LakeSong Updater title bar'
     $script:TitlePanel.AccessibleDescription = 'Window title bar. Drag to move the window.'
@@ -188,7 +265,7 @@ if ($script:GuiMode) {
         }
     })
     $script:TitlePanel.Add_MouseUp({ $script:DragOffset = $null })
-    $script:Form.Controls.Add($script:TitlePanel)
+    $script:RootLayout.Controls.Add($script:TitlePanel, 0, 0)
 
     $script:TitleLabel = New-Object System.Windows.Forms.Label
     $script:TitleLabel.Text = 'LakeSong Updater'
@@ -237,14 +314,15 @@ if ($script:GuiMode) {
         return $b
     }
     $script:MinimizeButton = New-TitleButton '_' 'Minimize updater window' 'Minimizes the LakeSong Updater window. The update continues.' 428 5
-    $script:MinimizeButton.Add_Click({ $script:Form.WindowState = 'Minimized' })
+    $script:MinimizeButton.Add_Click({ $script:Win98RestoreSize = $script:Form.ClientSize; $script:Form.WindowState = 'Minimized' })
     $script:MaximizeButton = New-TitleButton ([char]0x25A1) 'Maximize updater window' 'Enlarges the LakeSong Updater window to its maximum capped size. It never fills the whole screen.' 454 6
     $script:MaximizeButton.Add_Click({
         if ($script:Win98Maximized) {
-            $script:Form.ClientSize = $script:Win98NormalSize
+            $script:Form.ClientSize = $script:Win98RestoreSize
             $script:Win98Maximized = $false
             $script:MaximizeButton.AccessibleName = 'Maximize updater window'
         } else {
+            $script:Win98RestoreSize = $script:Form.ClientSize
             $script:Form.ClientSize = $script:Win98MaxSize
             $script:Win98Maximized = $true
             $script:MaximizeButton.AccessibleName = 'Restore updater window size'
@@ -257,16 +335,28 @@ if ($script:GuiMode) {
     $script:TitleCloseButton = New-TitleButton 'X' 'Close updater window' 'Cancels checking or downloading, or closes the window when the update has finished or failed. The current LakeSong.exe is left untouched on cancel.' 480 7
     $script:TitleCloseButton.Add_Click({ $script:Form.Close() })
 
+    $script:StatusLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $script:StatusLayout.Dock = 'Fill'
+    $script:StatusLayout.Margin = New-Object System.Windows.Forms.Padding(0)
+    $script:StatusLayout.ColumnCount = 2
+    $script:StatusLayout.RowCount = 1
+    [void]$script:StatusLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 16)))
+    [void]$script:StatusLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+    [void]$script:StatusLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 100)))
+    $script:StatusLayout.BackColor = $Gray
+    $script:StatusLayout.TabStop = $false
+    $script:ContentLayout.Controls.Add($script:StatusLayout, 0, 0)
+
     # Orange error accent bar, hidden unless an error is shown.
     $script:ErrorAccent = New-Object System.Windows.Forms.Panel
     $script:ErrorAccent.BackColor = $Orange
-    $script:ErrorAccent.Location = New-Object System.Drawing.Point(16, 42)
-    $script:ErrorAccent.Size = New-Object System.Drawing.Size(8, 44)
+    $script:ErrorAccent.Dock = 'Fill'
+    $script:ErrorAccent.Margin = New-Object System.Windows.Forms.Padding(0, 8, 8, 8)
     $script:ErrorAccent.TabStop = $false
     $script:ErrorAccent.Visible = $false
     $script:ErrorAccent.AccessibleName = 'Error indicator'
     $script:ErrorAccent.AccessibleDescription = 'Orange bar shown only when an error occurred. The error is also given as text.'
-    $script:Form.Controls.Add($script:ErrorAccent)
+    $script:StatusLayout.Controls.Add($script:ErrorAccent, 0, 0)
 
     $script:StatusLabel = New-Object System.Windows.Forms.Label
     $script:StatusLabel.Text = 'Checking for Updates'
@@ -274,14 +364,14 @@ if ($script:GuiMode) {
     $script:StatusLabel.AccessibleDescription = 'Current update status.'
     $script:StatusLabel.TabIndex = 0
     $script:StatusLabel.TabStop = $false
-    $script:StatusLabel.Anchor = 'Top, Left, Right'
+    $script:StatusLabel.Dock = 'Fill'
+    $script:StatusLabel.Margin = New-Object System.Windows.Forms.Padding(0)
+    $script:StatusLabel.TextAlign = 'MiddleLeft'
     $script:StatusLabel.Font = New-Object System.Drawing.Font('Tahoma', 16, [System.Drawing.FontStyle]::Bold)
     $script:StatusLabel.ForeColor = $Black
     $script:StatusLabel.BackColor = $Gray
-    $script:StatusLabel.Location = New-Object System.Drawing.Point(32, 46)
-    $script:StatusLabel.Size = New-Object System.Drawing.Size(456, 34)
     $script:StatusLabel.UseMnemonic = $false
-    $script:Form.Controls.Add($script:StatusLabel)
+    $script:StatusLayout.Controls.Add($script:StatusLabel, 1, 0)
 
     $script:VersionLabel = New-Object System.Windows.Forms.Label
     $script:VersionLabel.Text = ''
@@ -289,25 +379,38 @@ if ($script:GuiMode) {
     $script:VersionLabel.AccessibleDescription = 'Latest LakeSong version found by the updater.'
     $script:VersionLabel.TabIndex = 1
     $script:VersionLabel.TabStop = $false
-    $script:VersionLabel.Anchor = 'Top, Left, Right'
+    $script:VersionLabel.Dock = 'Fill'
+    $script:VersionLabel.Margin = New-Object System.Windows.Forms.Padding(16, 0, 0, 0)
+    $script:VersionLabel.TextAlign = 'MiddleLeft'
     $script:VersionLabel.ForeColor = $Black
     $script:VersionLabel.BackColor = $Gray
-    $script:VersionLabel.Location = New-Object System.Drawing.Point(32, 84)
-    $script:VersionLabel.Size = New-Object System.Drawing.Size(456, 22)
     $script:VersionLabel.UseMnemonic = $false
-    $script:Form.Controls.Add($script:VersionLabel)
+    $script:ContentLayout.Controls.Add($script:VersionLabel, 0, 1)
+
+    $script:ProgressLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $script:ProgressLayout.Dock = 'Fill'
+    $script:ProgressLayout.Margin = New-Object System.Windows.Forms.Padding(0)
+    $script:ProgressLayout.ColumnCount = 1
+    $script:ProgressLayout.RowCount = 3
+    [void]$script:ProgressLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+    [void]$script:ProgressLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
+    [void]$script:ProgressLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 34)))
+    [void]$script:ProgressLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
+    $script:ProgressLayout.BackColor = $Gray
+    $script:ProgressLayout.TabStop = $false
+    $script:ContentLayout.Controls.Add($script:ProgressLayout, 0, 2)
 
     # Sunken white track panel behind the native ProgressBar.
     $script:ProgressTrack = New-Object System.Windows.Forms.Panel
     $script:ProgressTrack.BorderStyle = 'Fixed3D'
     $script:ProgressTrack.BackColor = $White
-    $script:ProgressTrack.Location = New-Object System.Drawing.Point(28, 112)
-    $script:ProgressTrack.Size = New-Object System.Drawing.Size(464, 34)
-    $script:ProgressTrack.Anchor = 'Top, Left, Right'
+    $script:ProgressTrack.Dock = 'Fill'
+    $script:ProgressTrack.Margin = New-Object System.Windows.Forms.Padding(12, 0, 0, 0)
+    $script:ProgressTrack.ResizeRedraw = $true
     $script:ProgressTrack.TabStop = $false
     $script:ProgressTrack.AccessibleName = 'Progress track'
     $script:ProgressTrack.AccessibleDescription = 'Sunken track containing the update progress bar.'
-    $script:Form.Controls.Add($script:ProgressTrack)
+    $script:ProgressLayout.Controls.Add($script:ProgressTrack, 0, 1)
 
     # Native ProgressBar, segmented green blocks: screen readers
     # get name, role, and value; percent/MB text is not color alone.
@@ -315,9 +418,8 @@ if ($script:GuiMode) {
     $script:ProgressBar.AccessibleName = 'Update download progress'
     $script:ProgressBar.AccessibleDescription = 'Checking for updates. Progress is not measured yet.'
     $script:ProgressBar.AccessibleRole = 'ProgressBar'
-    $script:ProgressBar.Location = New-Object System.Drawing.Point(4, 4)
-    $script:ProgressBar.Size = New-Object System.Drawing.Size(452, 22)
-    $script:ProgressBar.Anchor = 'Top, Left, Right'
+    $script:ProgressBar.Dock = 'Fill'
+    $script:ProgressBar.Margin = New-Object System.Windows.Forms.Padding(4)
     $script:ProgressBar.TabIndex = 2
     $script:ProgressBar.TabStop = $false
     $script:ProgressBar.Minimum = 0
@@ -335,21 +437,36 @@ if ($script:GuiMode) {
     $script:DetailLabel.AccessibleDescription = 'Details for the current update step, as text.'
     $script:DetailLabel.TabIndex = 3
     $script:DetailLabel.TabStop = $false
-    $script:DetailLabel.Anchor = 'Top, Bottom, Left, Right'
+    $script:DetailLabel.Dock = 'Fill'
+    $script:DetailLabel.Margin = New-Object System.Windows.Forms.Padding(16, 6, 0, 6)
+    $script:DetailLabel.Padding = New-Object System.Windows.Forms.Padding(8)
+    $script:DetailLabel.BorderStyle = 'Fixed3D'
+    $script:DetailLabel.TextAlign = 'TopLeft'
     $script:DetailLabel.ForeColor = $Black
     $script:DetailLabel.BackColor = $Gray
-    $script:DetailLabel.Location = New-Object System.Drawing.Point(32, 154)
-    $script:DetailLabel.Size = New-Object System.Drawing.Size(456, 72)
     $script:DetailLabel.UseMnemonic = $false
-    $script:Form.Controls.Add($script:DetailLabel)
+    $script:ContentLayout.Controls.Add($script:DetailLabel, 0, 3)
+
+    $script:ButtonLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $script:ButtonLayout.Dock = 'Fill'
+    $script:ButtonLayout.Margin = New-Object System.Windows.Forms.Padding(0)
+    $script:ButtonLayout.ColumnCount = 2
+    $script:ButtonLayout.RowCount = 3
+    [void]$script:ButtonLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+    [void]$script:ButtonLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 120)))
+    [void]$script:ButtonLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
+    [void]$script:ButtonLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 36)))
+    [void]$script:ButtonLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
+    $script:ButtonLayout.BackColor = $Gray
+    $script:ButtonLayout.TabStop = $false
+    $script:ContentLayout.Controls.Add($script:ButtonLayout, 0, 4)
 
     $script:CancelButton = New-Object System.Windows.Forms.Button
     $script:CancelButton.Text = '&Cancel.'
     $script:CancelButton.AccessibleName = 'Cancel update (Alt+C)'
     $script:CancelButton.AccessibleDescription = 'Cancels checking or downloading. The current LakeSong.exe is left untouched.'
-    $script:CancelButton.Location = New-Object System.Drawing.Point(388, 240)
-    $script:CancelButton.Size = New-Object System.Drawing.Size(104, 36)
-    $script:CancelButton.Anchor = 'Bottom, Right'
+    $script:CancelButton.Dock = 'Fill'
+    $script:CancelButton.Margin = New-Object System.Windows.Forms.Padding(16, 0, 0, 0)
     $script:CancelButton.TabIndex = 4
     $script:CancelButton.TabStop = $true
     $script:CancelButton.FlatStyle = 'Popup'
@@ -366,7 +483,7 @@ if ($script:GuiMode) {
             $script:DetailLabel.AccessibleDescription = 'Cancelling. The current LakeSong.exe will be left untouched.'
         }
     })
-    $script:Form.Controls.Add($script:CancelButton)
+    $script:ButtonLayout.Controls.Add($script:CancelButton, 1, 1)
     $script:Form.CancelButton = $script:CancelButton
     $script:Form.AcceptButton = $null
 
@@ -374,9 +491,8 @@ if ($script:GuiMode) {
     $script:CloseButton.Text = 'C&lose.'
     $script:CloseButton.AccessibleName = 'Close updater (Alt+L)'
     $script:CloseButton.AccessibleDescription = 'Closes the LakeSong Updater window.'
-    $script:CloseButton.Location = New-Object System.Drawing.Point(388, 240)
-    $script:CloseButton.Size = New-Object System.Drawing.Size(104, 36)
-    $script:CloseButton.Anchor = 'Bottom, Right'
+    $script:CloseButton.Dock = 'Fill'
+    $script:CloseButton.Margin = New-Object System.Windows.Forms.Padding(16, 0, 0, 0)
     $script:CloseButton.TabIndex = 4
     $script:CloseButton.TabStop = $true
     $script:CloseButton.FlatStyle = 'Popup'
@@ -386,7 +502,7 @@ if ($script:GuiMode) {
     $script:CloseButton.Font = New-Object System.Drawing.Font('Tahoma', 11)
     $script:CloseButton.Visible = $false
     $script:CloseButton.Add_Click({ $script:Form.Close() })
-    $script:Form.Controls.Add($script:CloseButton)
+    $script:ButtonLayout.Controls.Add($script:CloseButton, 1, 1)
 
     # Resize grip (mouse only; keyboard users use the maximize
     # button). Window size stays within the minimum/maximum cap.
@@ -394,6 +510,7 @@ if ($script:GuiMode) {
     $script:ResizeGrip.Location = New-Object System.Drawing.Point(500, 280)
     $script:ResizeGrip.Size = New-Object System.Drawing.Size(16, 16)
     $script:ResizeGrip.Anchor = 'Bottom, Right'
+    $script:ResizeGrip.ResizeRedraw = $true
     $script:ResizeGrip.Cursor = [System.Windows.Forms.Cursors]::SizeNWSE
     $script:ResizeGrip.TabStop = $false
     $script:ResizeGrip.AccessibleName = 'Resize handle'
@@ -428,6 +545,24 @@ if ($script:GuiMode) {
     $script:Form.Controls.Add($script:ResizeGrip)
     $script:ResizeGrip.BringToFront()
 
+    $script:Form.Add_Resize({
+        # Full invalidation prevents stale bevel/gradient lines at
+        # the old size after maximize/restore/minimize.
+        $script:Form.Invalidate($true)
+        if ($script:Form.WindowState -eq 'Minimized') {
+            $script:Win98Minimized = $true
+            return
+        }
+        if ($script:Win98Minimized) {
+            $script:Win98Minimized = $false
+            $script:Form.Show()
+            $script:Form.Activate()
+            $script:Form.BringToFront()
+            if ($script:CloseButton.Visible) { [void]$script:CloseButton.Focus() }
+            elseif ($script:CancelButton.Enabled) { [void]$script:CancelButton.Focus() }
+            Announce-Accessible "$($script:StatusLabel.Text). $($script:DetailLabel.Text)" $false
+        }
+    })
     $script:Form.Add_FormClosing({
         param($sender, $e)
         if ($script:Busy) {
@@ -936,45 +1071,83 @@ function Resolve-GodotFilesPrompt {
     $Prompt.Text = 'LakeSong Godot files'
     $Prompt.AccessibleName = 'LakeSong Godot files prompt'
     $Prompt.AccessibleDescription = 'Choose Download or Not now. No update runs until this prompt is answered.'
-    $Prompt.Size = New-Object System.Drawing.Size(520, 300)
+    $Prompt.ClientSize = New-Object System.Drawing.Size(520, 300)
     $Prompt.MinimumSize = New-Object System.Drawing.Size(440, 280)
     $Prompt.MaximumSize = New-Object System.Drawing.Size(760, 520)
     $Prompt.StartPosition = 'CenterScreen'
     $Prompt.BackColor = [System.Drawing.Color]::FromArgb(192,192,192)
     $Prompt.Font = New-Object System.Drawing.Font('Tahoma', 11)
+    $Prompt.ResizeRedraw = $true
+    $Prompt.DoubleBuffered = $true
+    $Prompt.MinimizeBox = $true
+    $Prompt.MaximizeBox = $true
+    $Prompt.ShowInTaskbar = $true
+    $PromptLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $PromptLayout.Dock = 'Fill'
+    $PromptLayout.Margin = New-Object System.Windows.Forms.Padding(0)
+    $PromptLayout.Padding = New-Object System.Windows.Forms.Padding(24, 18, 24, 16)
+    $PromptLayout.ColumnCount = 1
+    $PromptLayout.RowCount = 3
+    [void]$PromptLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+    foreach ($RowPercent in @(55, 18, 27)) {
+        [void]$PromptLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', $RowPercent)))
+    }
+    $PromptLayout.BackColor = $Prompt.BackColor
+    $PromptLayout.TabStop = $false
+    $PromptLayout.AccessibleName = 'Godot files prompt layout'
+    $Prompt.Controls.Add($PromptLayout)
     $Label = New-Object System.Windows.Forms.Label
     $Label.Text = "Download all Godot files for editing into LakeSong-Godot?`r`n`r`nUse Godot 4.7.2 standard. GDScript. No .NET/Mono required.`r`nThe update will not run until this prompt is answered."
     $Label.AccessibleName = 'Godot files question'
     $Label.AccessibleDescription = $Label.Text
-    $Label.Location = New-Object System.Drawing.Point(20, 20)
-    $Label.Size = New-Object System.Drawing.Size(460, 120)
-    $Prompt.Controls.Add($Label)
+    $Label.Dock = 'Fill'
+    $Label.Margin = New-Object System.Windows.Forms.Padding(0, 0, 0, 8)
+    $Label.Padding = New-Object System.Windows.Forms.Padding(10)
+    $Label.BorderStyle = 'Fixed3D'
+    $Label.TextAlign = 'TopLeft'
+    $PromptLayout.Controls.Add($Label, 0, 0)
     $Check = New-Object System.Windows.Forms.CheckBox
     $Check.Text = 'Do not mention this again.'
     $Check.AccessibleName = 'Do not mention this again.'
     $Check.AccessibleDescription = 'When checked, future updater runs will not ask about Godot files.'
-    $Check.Location = New-Object System.Drawing.Point(20, 155)
-    $Check.Size = New-Object System.Drawing.Size(320, 30)
+    $Check.Dock = 'Fill'
+    $Check.Margin = New-Object System.Windows.Forms.Padding(0, 6, 0, 6)
+    $Check.TextAlign = 'MiddleLeft'
     $Check.TabIndex = 0
-    $Prompt.Controls.Add($Check)
+    $PromptLayout.Controls.Add($Check, 0, 1)
+    $PromptButtonLayout = New-Object System.Windows.Forms.TableLayoutPanel
+    $PromptButtonLayout.Dock = 'Fill'
+    $PromptButtonLayout.Margin = New-Object System.Windows.Forms.Padding(0)
+    $PromptButtonLayout.ColumnCount = 4
+    $PromptButtonLayout.RowCount = 3
+    [void]$PromptButtonLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Percent', 100)))
+    [void]$PromptButtonLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 120)))
+    [void]$PromptButtonLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 15)))
+    [void]$PromptButtonLayout.ColumnStyles.Add((New-Object System.Windows.Forms.ColumnStyle('Absolute', 120)))
+    [void]$PromptButtonLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
+    [void]$PromptButtonLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Absolute', 36)))
+    [void]$PromptButtonLayout.RowStyles.Add((New-Object System.Windows.Forms.RowStyle('Percent', 50)))
+    $PromptButtonLayout.BackColor = $Prompt.BackColor
+    $PromptButtonLayout.TabStop = $false
+    $PromptLayout.Controls.Add($PromptButtonLayout, 0, 2)
     $Download = New-Object System.Windows.Forms.Button
     $Download.Text = '&Download.'
     $Download.AccessibleName = 'Download Godot files (Alt+D)'
     $Download.AccessibleDescription = 'Downloads Godot files into LakeSong-Godot, then updates and launches LakeSong.'
-    $Download.Location = New-Object System.Drawing.Point(220, 205)
-    $Download.Size = New-Object System.Drawing.Size(120, 36)
+    $Download.Dock = 'Fill'
+    $Download.Margin = New-Object System.Windows.Forms.Padding(0)
     $Download.TabIndex = 1
     $Download.Add_Click({ $script:GodotDownloadChosen = $true; $script:GodotPromptAnswered = $true; Save-UpdaterSettings $Check.Checked; $Prompt.Close() })
-    $Prompt.Controls.Add($Download)
+    $PromptButtonLayout.Controls.Add($Download, 1, 1)
     $NotNow = New-Object System.Windows.Forms.Button
     $NotNow.Text = '&Not now.'
     $NotNow.AccessibleName = 'Not now (Alt+N)'
     $NotNow.AccessibleDescription = 'Updates LakeSong only. Escape or closing this prompt also counts as Not now.'
-    $NotNow.Location = New-Object System.Drawing.Point(355, 205)
-    $NotNow.Size = New-Object System.Drawing.Size(120, 36)
+    $NotNow.Dock = 'Fill'
+    $NotNow.Margin = New-Object System.Windows.Forms.Padding(0)
     $NotNow.TabIndex = 2
     $NotNow.Add_Click({ $script:GodotDownloadChosen = $false; $script:GodotPromptAnswered = $true; Save-UpdaterSettings $Check.Checked; $Prompt.Close() })
-    $Prompt.Controls.Add($NotNow)
+    $PromptButtonLayout.Controls.Add($NotNow, 3, 1)
     $Prompt.AcceptButton = $Download
     $Prompt.CancelButton = $NotNow
     $Prompt.Add_FormClosing({
@@ -983,6 +1156,19 @@ function Resolve-GodotFilesPrompt {
             $script:GodotDownloadChosen = $false
             $script:GodotPromptAnswered = $true
             Save-UpdaterSettings $Check.Checked
+        }
+    })
+    $script:PromptMinimized = $false
+    $Prompt.Add_Resize({
+        $Prompt.Invalidate($true)
+        if ($Prompt.WindowState -eq 'Minimized') { $script:PromptMinimized = $true; return }
+        if ($script:PromptMinimized) {
+            $script:PromptMinimized = $false
+            $Prompt.Show()
+            $Prompt.Activate()
+            $Prompt.BringToFront()
+            [void]$Download.Focus()
+            Announce-Accessible 'Download Godot files for editing into LakeSong-Godot? Godot 4.7.2 standard. No update runs until answered.' $false
         }
     })
     $Prompt.Add_Shown({ [void]$Download.Focus(); Announce-Accessible 'Download Godot files for editing into LakeSong-Godot? Godot 4.7.2 standard. No update runs until answered.' $true })
@@ -1141,6 +1327,16 @@ function Invoke-Update {
                 Copy-Item $ExePath $BackupPath
                 Set-Status 'Updating to the most recent version' "Previous version backed up as $BackupPath"
             }
+            # Record prior installed version on device before
+            # replacement, for the plain-text changes document.
+            try {
+                if (Test-Path $VersionPath) {
+                    $PriorManifest = Get-Content -Path $VersionPath -Raw | ConvertFrom-Json
+                    if ($PriorManifest.version -and $PriorManifest.version -ne $Manifest.version) {
+                        Set-Content -Path (Join-Path $Folder 'lakesong-previous-version.txt') -Value ([string]$PriorManifest.version).TrimStart('v') -Encoding ASCII
+                    }
+                }
+            } catch { }
             Move-Item $TempExe $ExePath -Force
             $Manifest | ConvertTo-Json | Set-Content -Path $VersionPath -Encoding UTF8
             Set-ProgressPercent 100 "LakeSong updated to $($Manifest.version)."

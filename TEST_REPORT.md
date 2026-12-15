@@ -1303,3 +1303,143 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
   contain LakeSong.exe plus updater .bat/.ps1/.vbs in Windows
   zip (4 entries), updater zip (3 entries), and source zip
   (142 entries), all testzip None.
+
+
+## v0.8.2 updater layout/restore, changelog link, Speech Voice removal, announcement revert (2026-12-14, Build 10, local only)
+
+- Input evidence: maximized/capped updater screenshot at about
+  760x520 showed status/progress at top, Cancel bottom-right, a
+  vast empty gray middle, and thin stray lines. User added that
+  the updater would not un-minimize, requested a plain-text
+  all-changes-since-last-update link in What's new, selected
+  reverting the bottom announcement bar to previous iterations,
+  and clarified only the Speech Voice button froze the game and
+  jumped memory use by a reported 5-20%; the rest of speech was
+  not the cause.
+- Backups before edits, contents verified with testzip None:
+  `backups/lakesong-pre-v0.8.2-updater-maximized-layout-2026-12-14.zip`
+  2134138 bytes, 142 entries, SHA-256
+  129bbba02b69963603a18c239948cb702a2e4557255aa6ae357f0c989f1b1bf3;
+  `backups/lakesong-pre-v0.8.2-speech-removal-announcement-revert-2026-12-14.zip`
+  2146235 bytes, 143 entries, SHA-256
+  24a2b87be152f4ce08ab6590410cc961a4d9725af0e60ee9f0641f42b413300f.
+  The second backup name predates the correction narrowing speech
+  removal to the Speech Voice button only.
+- Updater layout root cause: content controls were top-anchored
+  at absolute positions while Cancel/Close were bottom-right
+  anchored, so capped-maximum extra height became empty middle;
+  custom paint did not reliably invalidate on resize. Repair:
+  root/content/prompt TableLayoutPanels with percent rows,
+  dock-fill controls, ResizeRedraw, and full resize invalidation.
+  Static geometry: 440x280 content rows 34.6/21.6/32.4/84.2/43.2;
+  520x300 rows 37.8/23.6/35.4/92.0/47.2; 760x520 rows
+  73.0/45.6/68.4/177.8/91.2. Prompt rows also distribute at all
+  three sizes. Palette/kept parts, accessibility, keyboard,
+  prompt-first, retry, and integrity behavior preserved in code.
+- Minimize root cause: FormBorderStyle None removes native
+  minimize/system-menu styles despite MinimizeBox. Repair:
+  WinForms subclass adds WS_MINIMIZEBOX/WS_SYSMENU and handles
+  SC_MINIMIZE/SC_RESTORE; taskbar visibility preserved; download
+  message pumping continues while minimized; restore shows,
+  activates, invalidates, announces once, and returns focus to
+  Cancel/Close or prompt Download. Static tests only; Windows
+  taskbar/Alt-Tab execution unverified.
+- Static updater tests exit 0: STATIC RESULT: 35 passed, 0
+  failed (table dock/percent rows, no old absolute content
+  locations, resize redraw/invalidate, native minimize styles,
+  system-command restore, taskbar, restore focus, download
+  continues, prompt-first/checkbox, retry/integrity, palette,
+  geometry at 440x280/520x300/760x520, updater previous-version
+  record).
+- Plain-text changelog: What's new link entry is keyboard
+  focusable after the brief entries and before Close, with
+  accessible name/description, Enter/Space activation through
+  normal button routes, focus return, and success/error
+  announcement. Bundled plain groups cover v0.8.0, v0.8.1, and
+  v0.8.2. Previous version comes from updater record beside exe
+  when valid/older, otherwise settings last-launched/previous.
+  Skipped versions group chronologically; unknown previous shows
+  current only; same version states no new additions and lists
+  current for reference. Document is written to the user folder
+  and opened through the OS shell. Self-test covers skipped,
+  since-v0.8.0, same, unknown, plain-content banned references,
+  tracking, mock open, mock error, link accessibility, Enter
+  open, error announcement, and focus return.
+- Speech Voice removal only: Options Speech Voice button,
+  voice-list enumeration/selection code, and speech-voice setting
+  removed; old setting sanitized on load/save. Built-in TTS,
+  Speech On/Off, speech rate/volume, Test speech, announcement
+  log/live region, and Stop current speech (K) remain. Speech
+  passes an empty voice identifier to use the default system
+  voice. Static grep of game scripts for voice enumeration finds
+  no tts_get_voices calls; remaining speech_voice_id references
+  are only old-setting sanitization and its self-test. Self-test
+  verifies Options has no Speech voice button, keeps Speech
+  rate/volume/Test speech/Speech On/Stop current speech, speech
+  count increments in the headless harness when On, blocks when
+  Off, and K remains temporary. Windows default-voice audibility
+  and freeze/memory improvement remain unverified until user test.
+- Announcement revert: large dark bottom-left backing panel
+  removed. Earlier plain bottom-left shadow-text label restored,
+  width reserved clear of the version link, wrapping enabled,
+  height grows upward for wrapped lines, hidden under non-main
+  panels, visible on main menu/gameplay. Screenshots rendered
+  exit 0 and inspected: menu.png and menu_160.png show plain
+  "New Game." announcement bottom-left and Version 0.8.2 Build 10
+  bottom-right with no overlap/bar; help.png shows announcement
+  hidden under help; clearing.png gameplay shows plain
+  announcement; options_ingame.png shows Speech rate/volume and
+  no Speech Voice button in the visible Options route. Linux
+  Xvfb run logged missing libspeechd/synth errors because this
+  machine has no Linux TTS library; that is not Windows evidence.
+- Godot import exit 0. Script checks exit 0 for main.gd,
+  menu_system.gd, speech_system.gd, version_info.gd,
+  updater_payload.gd, test_runner.gd, input_system.gd, and
+  keybind_settings.gd.
+- Self-test exit 0: SELFTEST RESULT: 307 passed, 0 failed.
+  VERSIONLINK text=Version 0.8.2 · Build 10. whats_new=7.
+  SPEECHCTL spoken_count=94 enabled=true. READABILITY
+  scales=0.8,1.0,1.2,1.4,1.6 detail=. ANNOUNCE
+  rect=[P: (18.0, 656.0), S: (820.0, 52.0)] parent=CanvasLayer
+  shadow=(0.0, 0.0, 0.0, 0.75) clip=false.
+- Leak test exit 0, LEAKTEST DONE, orphans=0 at all 20 samples,
+  rss_kb=-1 every sample (RSS unmeasurable in sandbox). Baseline
+  objects=2775 nodes=597 static_mem=45490183. Panel/menu/speech
+  cycles objects 3036-3037 nodes=661. State rebuild objects
+  3036-3037 static_mem about 56353k. Speech-only sample
+  objects=3214 nodes=671 static_mem=57468573 orphans=0. Final
+  objects=3155 nodes=671 static_mem=57349025 video_mem=0
+  audio_children=12. No voice enumeration occurs at startup or in
+  Options; Windows RAM and the reported 5-20% jump remain
+  unverified on the user machine.
+- Localhost multiplayer direct with shared PIN and clean client
+  copy: host exit 0, MPTEST HOST PASS chat and gather received
+  dry_grass=1, present_pin ok=true; client exit 0, MPTEST CLIENT
+  PASS inventory synced dry_grass=1. Discovery broadcast first
+  put_packet err=1 in sandbox; PIN discovery/in-person LAN not
+  claimed.
+- Windows export exit 0, PE32+ x86-64 GUI. LakeSong.exe
+  109694472 bytes, SHA-256
+  f2788736c7c187f538d1ae62f52f66b5603f94e459d712f935ffa788fcc35ce3.
+  Exact LakeSong-Updater.bat (873 bytes), LakeSong-Updater.ps1
+  (72329 bytes), and LakeSong-Updater.vbs (718 bytes) payload
+  bytes verified inside the exported exe, one exact occurrence
+  each.
+- Prepared locally only; not published. Unverified: Windows
+  updater maximized layout, minimize/taskbar/Alt-Tab/prompt
+  restore, download while minimized, default-voice speech and
+  freeze/memory result, changelog document opening, announcement
+  visual comfort, audio, AccessKit/NVDA/JAWS/Narrator, partner
+  playtest/blind playability, in-person LAN, Windows RAM/exit.
+
+- Package evidence: LakeSong-Windows.zip 38401541 bytes, 4
+  entries, SHA-256
+  372589500d9e716eb22209a4e43efb30d55eb9d26962c71b44f9019d4a94fb2e;
+  updater/LakeSong-Updater.zip 17280 bytes, 3 entries, SHA-256
+  32899eb5c2014241893c4317c60d3e119116a9eb9683dd3c9950bb9c13c520e6;
+  updater/lakesong-version.json 599 bytes, version v0.8.2,
+  SHA-256 eea8bda94ecb722ffe6bddf7d059248697eaf58f6d3d4c4529ac93f57ef6287a.
+  LakeSong-source.zip has 143 entries, testzip None. Extracted
+  source zip alone in a clean folder: source hash list verified
+  141/141, import exit 0, self-test exit 0 with 307 passed, 0
+  failed. SHA256SUMS verified 8/8.

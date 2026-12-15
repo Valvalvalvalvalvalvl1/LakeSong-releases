@@ -64,9 +64,6 @@ var text_scale:
 var camera_motion:
 	get: return host.camera_motion
 	set(value): host.camera_motion = value
-var speech_voice_id:
-	get: return host.speech_voice_id
-	set(value): host.speech_voice_id = value
 var speech_enabled:
 	get: return host.speech_enabled
 	set(value): host.speech_enabled = value
@@ -103,9 +100,6 @@ var announce_label:
 var hud_panel:
 	get: return host.hud_panel
 	set(value): host.hud_panel = value
-var announce_panel:
-	get: return host.announce_panel
-	set(value): host.announce_panel = value
 var menu_panel:
 	get: return host.menu_panel
 	set(value): host.menu_panel = value
@@ -742,24 +736,25 @@ func _build_ui() -> void:
 	hud_label.add_theme_color_override("font_color", Color(0.97, 0.97, 0.92))
 	_set_accessible(hud_label, "Status readout.", "Current status text. Use the status key for a spoken readout.")
 	hud_panel.add_child(hud_label)
-	announce_panel = PanelContainer.new()
-	announce_panel.name = "AnnouncementPanel"
-	announce_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	announce_panel.position = Vector2(14, -92)
-	announce_panel.size = Vector2(820, 78)
-	announce_panel.custom_minimum_size = Vector2(320, 54)
-	announce_panel.add_theme_stylebox_override("panel", hud_style.duplicate())
-	announce_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hud_layer.add_child(announce_panel)
+	# Earlier announcement presentation restored: plain bottom-left
+	# label with shadow text, no large dark backing bar.
 	announce_label = Label.new()
-	announce_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	announce_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	announce_label.name = "AnnouncementLabel"
+	announce_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	announce_label.position = Vector2(18, -64)
+	announce_label.size = Vector2(820, 52)
+	announce_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 	announce_label.add_theme_font_size_override("font_size", 24)
-	announce_label.add_theme_color_override("font_color", Color(0.97, 0.97, 0.92))
+	announce_label.add_theme_color_override("font_color", Color(0.97, 0.96, 0.9))
+	announce_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.75))
+	announce_label.add_theme_constant_override("shadow_offset_x", 2)
+	announce_label.add_theme_constant_override("shadow_offset_y", 2)
 	announce_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	announce_label.clip_contents = true
+	announce_label.clip_contents = false
+	announce_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_set_accessible(announce_label, "Announcement.", "Most recent announcement. Updated once per announcement, not repeated.", 1)
-	announce_panel.add_child(announce_label)
+	hud_layer.add_child(announce_label)
+	announce_label.minimum_size_changed.connect(_fit_announcement_label)
 	var m = _panel("LakeSong", "res://scenes/menus/main_menu_panel.tscn", "MainMenuPanel")
 	menu_panel = m[0]
 	_label(m[1], "Shared clearing for blind and visual players.")
@@ -911,7 +906,6 @@ func _build_ui() -> void:
 		camera_motion = not camera_motion
 		_apply_settings()
 		speak("Camera motion %s." % ("on" if camera_motion else "off")))
-	_button(o[1], "Speech voice.", func() -> void: _cycle_voice())
 	speech_toggle_button = _button(o[1], speech_toggle_label(), func() -> void:
 		set_speech_enabled(not speech_enabled))
 	_button(o[1], "Test speech.", func() -> void:
@@ -998,6 +992,25 @@ func _build_ui() -> void:
 	_build_whats_new()
 
 
+func _fit_announcement_label() -> void:
+	if not announce_label:
+		return
+	var viewport_size = get_viewport().get_visible_rect().size
+	if viewport_size.x <= 0:
+		return
+	# Reserve bottom-right space for the version link at every text
+	# size; plain announcement text wraps in the remaining width and
+	# grows upward from the earlier bottom-left placement, so wrapped
+	# lines are not clipped and no backing bar is drawn.
+	var announce_width = clampf(viewport_size.x - 396.0, 280.0, 820.0)
+	announce_label.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
+	announce_label.offset_left = 18
+	announce_label.offset_right = 18 + announce_width
+	announce_label.offset_bottom = -12
+	announce_label.offset_top = -12 - maxf(52.0, announce_label.get_minimum_size().y)
+	announce_label.clip_contents = false
+
+
 func _fit_all_panels() -> void:
 	var viewport_size = get_viewport().get_visible_rect().size
 	if viewport_size.x > 0:
@@ -1009,16 +1022,7 @@ func _fit_all_panels() -> void:
 			hud_panel.offset_right = 14 + hud_width
 			hud_panel.offset_bottom = 64
 			hud_panel.clip_contents = true
-		if announce_panel:
-			# Reserve bottom-right space for the version link at every
-			# text size; announcement wraps in the remaining width.
-			var announce_width = clampf(viewport_size.x - 388.0, 280.0, 820.0)
-			announce_panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-			announce_panel.offset_left = 14
-			announce_panel.offset_top = -98
-			announce_panel.offset_right = 14 + announce_width
-			announce_panel.offset_bottom = -14
-			announce_panel.clip_contents = true
+		_fit_announcement_label()
 	for box in all_boxes:
 		_fit_panel(box)
 
@@ -1031,8 +1035,8 @@ func hide_panels() -> void:
 	for p in all_panels():
 		if p:
 			p.visible = false
-	if announce_panel:
-		announce_panel.visible = true
+	if announce_label:
+		announce_label.visible = true
 	if hud_panel:
 		hud_panel.visible = in_game
 	if in_game:
@@ -1045,10 +1049,10 @@ func show_panel(panel: Control) -> void:
 	hide_panels()
 	last_button_spoken = null
 	panel.visible = true
-	if announce_panel:
-		# Announcement backing never overlaps an open menu panel.
+	if announce_label:
+		# Announcement text never overlaps an open menu panel.
 		# It remains visible on the main menu and in gameplay.
-		announce_panel.visible = panel == menu_panel
+		announce_label.visible = panel == menu_panel
 	if hud_panel:
 		hud_panel.visible = false
 	_fit_all_panels()
@@ -1069,8 +1073,25 @@ func _build_whats_new() -> void:
 		entry_button.custom_minimum_size = Vector2(0, maxf(76.0, entry_button.custom_minimum_size.y))
 		entry_button.add_theme_font_size_override("font_size", 20)
 		_set_accessible(entry_button, entry, "What's new entry. Press Enter or Space to hear this entry.")
+	var changelog_button = _button(whats_new_box, "Open all changes since last update (text document).", func() -> void: _open_changelog_document())
+	changelog_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	changelog_button.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	changelog_button.custom_minimum_size = Vector2(0, maxf(76.0, changelog_button.custom_minimum_size.y))
+	changelog_button.add_theme_font_size_override("font_size", 20)
+	_set_accessible(changelog_button, changelog_button.text, "Link button. Press Enter or Space to open a plain text document listing all additions since the last update on this device.")
 	var close_button = _button(whats_new_box, "Close what's new (Escape).", func() -> void: _close_whats_new())
 	_set_accessible(close_button, close_button.text, "Button. Press Enter or Space to close What's new and return focus to the version link.")
+
+
+func _open_changelog_document() -> void:
+	var result: Dictionary = version_info.open_changelog()
+	speak(str(result.get("message", "Could not open the changes document.")))
+	# Focus stays on / returns to the changelog link.
+	var entries = _panel_entries(whats_new_panel)
+	for entry in entries:
+		if _entry_text(entry).begins_with("Open all changes"):
+			_focus_entry(whats_new_panel, entry, false)
+			break
 
 
 func _open_whats_new() -> void:
@@ -1203,8 +1224,8 @@ func return_to_menu(message: String, focus_index: int = 1) -> void:
 	hide_panels()
 	last_button_spoken = null
 	menu_panel.visible = true
-	if announce_panel:
-		announce_panel.visible = true
+	if announce_label:
+		announce_label.visible = true
 	if hud_panel:
 		hud_panel.visible = false
 	_fit_all_panels()
@@ -1220,24 +1241,6 @@ func any_panel_open() -> bool:
 			return true
 	return false
 
-
-func _cycle_voice() -> void:
-	var voices: Array = []
-	if DisplayServer.get_name() != "headless":
-		for v in DisplayServer.tts_get_voices():
-			if str(v.get("language", "")).begins_with("en"):
-				voices.append(v)
-	if voices.is_empty():
-		speak("No text-to-speech voices available on this system.")
-		return
-	var idx = -1
-	for i in voices.size():
-		if str(voices[i].get("id", "")) == speech_voice_id:
-			idx = i
-	var next: Dictionary = voices[(idx + 1) % voices.size()]
-	speech_voice_id = str(next.get("id", ""))
-	_apply_settings()
-	speak("Speech voice: %s." % str(next.get("name", "system voice")))
 
 
 func _build_help() -> void:
