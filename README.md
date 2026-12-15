@@ -8,10 +8,10 @@ fallback; playing apart may require port forwarding or a VPN.
 
 ## Honest status (2026-12-14)
 
-- Code parses, headless self-test passes 307/307, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 352/352, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
 - Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109,694,472 bytes, PE32+ x86-64 GUI executable, built with
+  embedded PCK, 109,720,040 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
   the project is GDScript-only, so no .NET runtime is needed. Export
   success is verified; running the .exe on Windows is **not** verified.
@@ -94,9 +94,11 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   and rebuilds carry a short activation lock. If menu focus is ever lost,
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
-  Version link: bottom right of the main menu shows
-  "Version 0.8.2 · Build 10." Down arrow from Exit game reaches it,
-  Up arrow returns to Exit game, Tab and Shift+Tab include it in
+  Check for Updates and version link: bottom right of the main
+  menu shows "Check for Updates." above "Version 0.9.0 · Build 11."
+  Down arrow from Exit game reaches Check for Updates, then the
+  version link; Up arrow returns through both, Tab and Shift+Tab
+  include both in
   logical order, visible focus and selected-item speech apply, and
   Enter, Space, or mouse opens "What's new in this update."
   Escape or Close returns focus to the version link. What's new
@@ -107,6 +109,12 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   this device; skipped versions are included, unknown previous
   version shows the current version only, and same version states
   no new additions and lists current changes for reference.
+  Check for Updates installs or repairs the embedded updater
+  beside LakeSong.exe, verifies it, launches LakeSong-Updater.vbs,
+  announces checking, and exits cleanly so the updater can replace
+  the executable. If repair or launch fails, the game stays open,
+  announces the specific failure, returns focus to the button, and
+  logs details in lakesong-updater-install.log.
   The bottom announcement is plain shadow text at the earlier
   bottom-left placement, with no large dark backing bar; it wraps,
   grows upward when needed, hides under non-main menu panels, and
@@ -352,9 +360,9 @@ between launches.
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
 for new releases. Past calendar-version releases remain unchanged;
 `v2026.12.14.7` is the `0.7.0` initial-development baseline for
-precedence. Current prepared bug-fix release: `v0.8.2`, Build 10.
-Next bug-fix release after `v0.8.2`: `v0.8.3`. Next feature
-release after `v0.8.2`: `v0.9.0`. See `docs/github-naming.md`.
+precedence. Current prepared feature release: `v0.9.0`, Build 11.
+Next bug-fix release after `v0.9.0`: `v0.9.1`. Next feature
+release after `v0.9.0`: `v0.10.0`. See `docs/github-naming.md`.
 Version, build, and What's new entries have one source:
 `scripts/systems/version_info.gd` (`VersionInfo` node).
 
@@ -614,3 +622,101 @@ Updater integrity: after prompt answer, "Checking files" verifies exe/updater ha
   Narrator, partner playtest, in-person LAN, Windows RAM/exit.
 
 Package evidence is in TEST_REPORT.md. LakeSong-Windows.zip: 38401541 bytes, SHA-256 372589500d9e716eb22209a4e43efb30d55eb9d26962c71b44f9019d4a94fb2e. Source zip: 143 entries; extracted source hash list 141/141, import/self-test pass.
+
+
+## v0.9.0 (2026-12-14, Build 11, local only)
+
+- Prepared locally only; not published by this work. SemVer minor
+  release because the main menu gains a Check for Updates feature;
+  block and announcement repairs are included.
+- Added Check for Updates button: small keyboard-focusable button
+  above the version link, logical order Exit game, Check for
+  Updates, version link, with accessible name/description,
+  selected-item speech, text-size scaling, and no overlap at 100%
+  or 160% in rendered screenshots. Activation repairs/verifies the
+  embedded updater beside LakeSong.exe, launches
+  LakeSong-Updater.vbs, announces checking, and exits cleanly.
+  Failure stays in game with a specific announcement, focus return,
+  and lakesong-updater-install.log detail. Editor/headless mock
+  tests cover repair, launch path, announcement, mocked quit, and
+  failure.
+- Fixed wooden block appearance: placement cell now sits on top of
+  terrain instead of embedded in it. Wooden blocks are separate
+  asset nodes with a full 1x1x1 cube and procedural wood-grain
+  strips on top and sides.
+- Fixed stone block appearance: stone had the same embedded-cell
+  defect. Stone blocks are separate asset nodes with a full cube
+  and procedural light/dark stone facets and cracks.
+- Fixed jug/block announcements: one physical Interact, Place, or
+  Remove press cannot dispatch twice before release and overwrite
+  the first success with an "already" message. First jug fill and
+  first wooden/stone placement announce success; intentional later
+  attempts announce already full/occupied. Inventory decrements
+  only on successful placement and returns only on removal.
+- Placed wooden/stone blocks are named in faced-object speech and
+  sonar, retain collision/support/depenetration, migrate above
+  terrain from old saves/sync, and sync in multiplayer.
+- First/second-action audit covers jug, pot water/puffball,
+  crafting firestarter/torch/jug/wooden/stone blocks, gathering,
+  placing, and removing.
+- What's new and plain-text changelog include Added Check for
+  Updates button, Fixed wooden block appearance, Fixed stone block
+  appearance, Fixed jug announcement, and Fixed block
+  announcements.
+- Test evidence: Godot import/script checks exit 0; self-test 355
+  passed, 0 failed; leak test exit 0, orphans 0 at all 23 samples,
+  placed-block cycles flat after first cache warmup; localhost
+  multiplayer host/client PASS with client-placed wooden and stone
+  blocks synced; screenshots rendered and inspected, including
+  blocks.png with wood and stone side by side and menu/menu_160;
+  Windows export exit 0, PE32+ x86-64 GUI, exact updater payload
+  bytes verified inside LakeSong.exe. LakeSong.exe: 109738856
+  bytes, SHA-256
+  cb0ca4f0153ac8f74a6089fca8fe912b71ea29c9728df22d2106dbce4404f2d9.
+  Full evidence: TEST_REPORT.md.
+- Unverified: Windows Check for Updates launch/exit/updater
+  replacement, block appearance on Windows, speech audibility,
+  audio, AccessKit/NVDA/JAWS/Narrator, partner playtest/blind
+  playability, in-person LAN, Windows RAM/exit.
+
+- GUI-launch repair after Windows v0.8.2 evidence: .bat no longer
+  uses start /min and .vbs no longer uses hidden Shell.Run style 0;
+  both launch PowerShell -STA with normal process show-state while
+  -WindowStyle Hidden hides only the console. The Win98 form and
+  Godot-files prompt force normal, centered, visible, taskbar,
+  foreground state (SW_SHOWNORMAL/SetForegroundWindow), log shown
+  bounds/state to lakesong-updater.log, and startup/update errors
+  are logged and shown instead of silent exit. Minimize/restore,
+  capped maximize layout, prompt-first order, accessibility, and
+  Win98-updater-only scope are preserved.
+- Previous-version repair: updater captures prior version before
+  manifest replacement from prior manifest, updater settings,
+  previous-version record, Godot user settings, or installed
+  Godot source, then writes lakesong-previous-version.txt and
+  updater settings previous/installed fields. Game also reads
+  updater settings. If previous version is still unknown, the
+  plain-text document lists the full changelog for all versions,
+  with plain Added/Improved/Removed/Fixed/Restored entries.
+- Godot-source repair: manifest carries source version and
+  source hash-list SHA-256. Installed LakeSong-Godot matching
+  that list and every listed file is checked locally and skipped:
+  no download, backup, or reinstall. Missing, corrupt, outdated,
+  or edited source still uses verified download, staging, dated
+  backup, and repair. Hash-list parsing accepts plain SHA strings
+  and object entries.
+- 160% layout repair: panels cap narrower, reserve side margins,
+  wrap and vertically scroll; bottom Check for Updates/version
+  buttons and announcement width adapt to logical viewport.
+  Rendered options_160/menu_160 inspected with clear margins.
+- Backup before repair:
+  backups/lakesong-pre-v0.9.0-gui-launch-changelog-source-160-2026-12-14.zip,
+  273528 bytes, 120 entries, testzip None, SHA-256
+  706397e8ddc7063cfc1d93006489878df9a6544638c2e3998fbbdd7adfc0b93c.
+- Still unverified on Windows: repaired GUI double-click launch,
+  prompt/main foreground and taskbar behavior, minimize/restore/
+  maximize, source-current skip, previous-version handoff,
+  Check for Updates launch/exit/replacement, speech/audio,
+  AccessKit/NVDA/JAWS/Narrator, partner playtest, in-person LAN,
+  Windows RAM/exit.
+
+Package evidence is in TEST_REPORT.md.
