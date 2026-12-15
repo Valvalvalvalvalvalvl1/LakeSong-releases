@@ -1,22 +1,45 @@
 # LakeSong roadmap after the initial Accessibility and Multiplayer updates
 
-Status: planning document, 2026-12-14. Nothing in this roadmap is
-implemented, committed, or published by this document. LakeSong is a
-temporary working title for a small two-player voxel clearing survival
-slice in Godot 4, separate from Voix du Lac and Lantern Hollow.
-Lantern Hollow dates and scope are not LakeSong commitments; Lantern
-Hollow material appears here only where the user stated the same cozy
-survival direction for shared blind/visual play.
+Status: planning document, updated 2026-12-15. Nothing in this
+roadmap is implemented, committed, or published by this document.
+LakeSong is a temporary working title for a small two-player voxel
+clearing survival slice in Godot 4, separate from Voix du Lac and
+Lantern Hollow. Lantern Hollow dates and scope are not LakeSong
+commitments; Lantern Hollow material appears here only where the
+user stated the same cozy survival direction for shared blind/visual
+play.
 
-Current baseline: v0.9.1 Build 12 (Check for Updates, wooden/stone
-blocks, jug/block announcement repairs, updater GUI visible-launch
-repair, full plain-text changelog when previous version is unknown,
-current Godot source skip, 160% panel margins). Self-test 355/0,
-leak orphans 0, localhost multiplayer host/client PASS. Windows GUI
-launch, speech/audio audibility, AccessKit with NVDA/JAWS/Narrator,
-partner playtest, in-person LAN, and Windows RAM/exit remain
+Current baseline: v0.9.5 Build 16 (startup freeze speech
+isolation; self-test 378/0, leak orphans 0), published Latest
+2026-12-15 after the Windows gate passed and the user authorized
+publication. Prior baseline v0.9.4 Build 15 (updater
+replacement/retention repair) froze on opening in a fresh
+installed folder (music continued, window immovable, forced close
+via Task Manager); root cause was Godot's Windows SAPI driver
+enumerating voice tokens on the main thread. v0.9.5 isolates
+Windows speech in a bounded helper process; Windows evidence
+2026-12-15: v0.9.5 Build 16 works on the user's Windows machine.
+Updater pruning and previous-version preservation passed on
+Windows under v0.9.4 evidence. AccessKit with NVDA/JAWS/Narrator, partner
+playtest, in-person LAN, and long-session Windows RAM/exit remain
 unverified. No blind-playability claim is made until the partner
 playtests.
+
+## Priority order (stated 2026-12-15)
+
+1. **Groundwork first:** basic game functionality and menus. The
+   game must open, navigate, play, save, exit, and update reliably
+   before any new system is added. Freeze/stability repairs,
+   menu/focus/speech reliability, and the Phase 0 gates come
+   before content.
+2. **Then systems by operation and interaction:** everything else
+   is organized below by how it operates inside the game and how
+   systems feed each other (see System interaction map), not as a
+   feature wishlist. A system enters a phase only when the systems
+   it depends on already work and are verified.
+3. Partner-created accessibility/ease fixes slot in at the top of
+   whatever phase is active (Phase 0.1 process), never behind new
+   content.
 
 ## Rules that apply to every phase
 
@@ -63,7 +86,9 @@ playtests.
   branch from latest main per change; merge by pull request only
   after all tests pass, including the mandatory memory-leak check;
   tag and release from main; manually mark Latest; extra
-  information in the optional release description.
+  information in the optional release description. Exception
+  (2026-12-14): simple updates with no partner changes may commit
+  directly to main after the partner/conflict check.
 - Verification honesty: distinguish code-text presence, script
   parsing, headless tests, rendered screenshots, exported-build
   testing, Windows testing, and partner playtesting. Named dated
@@ -82,11 +107,127 @@ playtests.
   Released contents are never modified; corrections are new
   versions. Deprecate in a MINOR release before later removal.
 
-## Phase 0 — Initial Accessibility and Multiplayer completion gates
+## System interaction map
+
+How the systems operate together. Read each row as: this system
+consumes inputs from, and produces outputs for, the others. Phase
+order follows these dependencies.
+
+| System | Operates on | Feeds into | Depends on |
+| --- | --- | --- | --- |
+| Menus / focus / speech | Every panel and control | All player actions; announcements | Groundwork stability; settings |
+| Settings / keybinds | Speech, audio, text size, keys | Menus, movement, handbook text | Save/persistence format |
+| Movement / camera / collision | World geometry | Gathering, building, hunting, sonar/GPS targets | World assets; input |
+| Sonar / GPS / spoken map / beacon | World objects, partner position | Navigation to gather/build/chat partners | World state; multiplayer sync |
+| Gathering / world nodes | Faced objects, tools | Personal inventory | Movement; inventory capacity |
+| Inventory (personal + shared + hotbar/bags) | Gathered/crafted items | Crafting, cooking, building, eating, storage | Host-authoritative transactions |
+| Crafting (in inventory) | Ingredient tags, have/need counts | Tools, blocks, clothing, bags, food prep | Inventory; recipe data |
+| Campfire / pot / jug cooking | Ingredients, water route, fire | Food, brewing inputs, feast | Inventory; timers; sparse speech |
+| Seasons / timers | Calendar state, growth/ferment timers | Foraging/gardening availability, brewing, feast | Multiplayer sync; save format |
+| Building / camp | Blocks, storage furniture | Shared storage access, shelter, decor placement | Inventory; collision; sonar naming |
+| Chat / presence | Partner connection | Coordination for every shared system | Multiplayer; focus rules |
+| Save / load / migration | All persistent state | Continue, rejoin, update safety | Versioned format; every system above |
+| Updater / release | Installed files, manifest | Safe delivery of every fix | Stable asset names; retention rules |
+| Handbook / help / tutorials | Actual bindings and rules | Learnability of every system | Features existing first; search gate |
+
+Interaction rules that follow from the map:
+
+- No system ships without its menu route, spoken name/value/state,
+  refusal reasons, help entry, and save/sync behavior defined.
+- Inventory is the hub: gathering, crafting, cooking, building,
+  clothing, and storage all transact through it, host-authoritative
+  and atomic, so inventory defects block those systems.
+- Seasons gate inputs (forage/garden) and outputs (feast), so
+  season sync and save migration land before seasonal content.
+- Navigation (sonar/GPS/map/beacon) is how a blind player reaches
+  every other system; new world content adds sonar names and
+  categories in the same change, never later.
+
+## Voix du Lac intent: what transfers, what does not
+
+Sources reviewed 2026-12-15: `~/memory/topics/voix-du-lac.md`, the
+Voix du Lac README and EDITING_GUIDE in the shared archive copy
+(`~/workspace/project-review/voix-du-lac-copy-b/`), and the recorded
+discussion of the user's intent for that local-AI project. Voix du
+Lac work itself is stopped and is not resumed; its code is not
+copied (one copy truncated, the other a 28,860-line monolith that
+fails parsing). Only design intent transfers, filtered through
+LakeSong's smaller two-player cozy scope and stated rules.
+
+Intent that transfers (already reflected in phases below):
+
+- Natively playable by blind players without a mouse: built-in
+  speech, AccessKit names/descriptions/live regions, sonar,
+  voiced GPS, spoken status and map, distinct material sounds,
+  faced-object announcements, replayable announcements.
+- Keyboard-first menus with predictable focus; help reopenable and
+  re-spoken; status readout on request rather than constant chatter.
+- Host-authoritative multiplayer with LAN discovery and manual
+  address fallback; partner presence in sonar; join/leave
+  announcements. (LakeSong adds PIN joining; separate-network play
+  still needs relay/port-forwarding/VPN and is not claimed.)
+- Vintage Story-spirit survival loops in cozy form: gathering,
+  inventory crafting, campfire cooking, seasons, farming/gardening,
+  building, storage, clothing/sewing.
+- Guided first objectives / tutorials inside relevant sections.
+- Handbook as categorized, searchable reference generated from
+  actual game data (Phase 7, after the search gate).
+- Procedural coded audio; no bundled third-party textures/assets;
+  human-made media rule applies to anything recorded.
+- Self-test discipline: headless checks for world, menus, speech
+  text, save/load, multiplayer; exact pass/fail counts. LakeSong
+  adds the mandatory leak check and Windows/partner gates Voix
+  lacked, because Voix's claimed checks did not match its code.
+
+Intent that does not transfer / remains uncertain (see Uncertain
+section; each needs an explicit user/partner decision):
+
+- Procedural terrain, biomes, large world generation, mining depth,
+  ore/smithing chains.
+- Knapping, clayforming, chiseling/microvoxels, shaping minigames.
+- Armor, races, classes, gifts/burdens, magic, dragons, mobs/combat.
+- Mod Maker / no-code content tools and mod-pack transfer.
+- Hunger/health/stamina/breath meters, fall damage, fainting,
+  spoilage, room scoring, trading, carts/tents/nomadic systems.
+  LakeSong needs stay gentle and recoverable; hydration is ruled out.
+- Speech voice selection (Voix had it; LakeSong removed it after
+  freeze/memory reports; return needs verified repair + partner
+  approval).
+- Visual-mode-only extras that bypass blind operation (draggable/
+  pinnable menus, graphical-only hotbar, minimap-only information):
+  visual mode may add, never replace, the keyboard/speech route.
+- Monolithic main script and claim-first documentation: explicitly
+  rejected; separate nodes and verified counts only.
+
+## Phase 0 — Groundwork: basic functionality, menus, and completion gates
 
 Nothing in later phases starts as shipped content until these gates
 pass. Repairs found here are PATCH releases; a genuinely new
 backward-compatible capability is a MINOR release.
+
+### 0.0 Basic game functionality and menus (first priority)
+
+- Reliable open/close: launch to main menu, every menu opens,
+  returns, and closes by keyboard with focus preserved; no freeze,
+  immovable window, or lingering process on open, Options return,
+  or exit. The v0.9.4 startup freeze was the blocking example;
+  v0.9.5 Build 16 repaired it (Windows speech isolation) and works
+  on the user's Windows machine as of 2026-12-15. Long-session
+  RAM/exit and partner verification still gate new content.
+- Core loop operable end to end: New Game, Join Game, Options,
+  Help (H), Exit; movement/turning, faced-object speech, gather,
+  inventory crafting, campfire/pot/jug cooking, eat, place/remove
+  blocks, chat, announcement log, save/exit, continue/rejoin,
+  Check for Updates.
+- Menu groundwork rules hold everywhere: linear predictable order,
+  visible focus, rapid Enter never deselects, Escape closes one
+  level (Save/Exit pause in game), H only toggles help, text wraps
+  and scrolls at 80-160%, selected-item speech only.
+- RAM/storage protection: leak check flat, bounded logs/backups/
+  rollbacks, retention pruning verified; continued growth blocks
+  publication.
+- Acceptance: user Windows test of open/menu/exit cycles plus
+  partner route in 0.2; sandbox evidence alone never closes 0.0.
 
 ### 0.1 Partner-created accessibility and ease-of-use fixes
 
