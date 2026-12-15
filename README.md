@@ -95,7 +95,7 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   pressing any key (arrows, Tab, Enter, Escape, H, or another key)
   restores it to the intended entry immediately; no mouse click is needed.
   Check for Updates and version link: bottom right of the main
-  menu shows "Check for Updates." above "Version 0.9.0 · Build 11."
+  menu shows "Check for Updates." above "Version 0.9.1 · Build 12."
   Down arrow from Exit game reaches Check for Updates, then the
   version link; Up arrow returns through both, Tab and Shift+Tab
   include both in
@@ -107,7 +107,7 @@ clothing, armor, races, classes, magic, dragons, Mod Maker.
   in the user folder listing Added/Improved/Removed/Fixed/Restored
   changes grouped by version since the previous version recorded on
   this device; skipped versions are included, unknown previous
-  version shows the current version only, and same version states
+  version shows the full changelog for all versions, and same version states
   no new additions and lists current changes for reference.
   Check for Updates installs or repairs the embedded updater
   beside LakeSong.exe, verifies it, launches LakeSong-Updater.vbs,
@@ -360,9 +360,9 @@ between launches.
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
 for new releases. Past calendar-version releases remain unchanged;
 `v2026.12.14.7` is the `0.7.0` initial-development baseline for
-precedence. Current prepared feature release: `v0.9.0`, Build 11.
-Next bug-fix release after `v0.9.0`: `v0.9.1`. Next feature
-release after `v0.9.0`: `v0.10.0`. See `docs/github-naming.md`.
+precedence. Current prepared patch release: `v0.9.1`, Build 12.
+Next bug-fix release after `v0.9.1`: `v0.9.2`. Next feature
+release after `v0.9.1`: `v0.10.0`. See `docs/github-naming.md`.
 Version, build, and What's new entries have one source:
 `scripts/systems/version_info.gd` (`VersionInfo` node).
 
@@ -720,3 +720,52 @@ Package evidence is in TEST_REPORT.md. LakeSong-Windows.zip: 38401541 bytes, SHA
   Windows RAM/exit.
 
 Package evidence is in TEST_REPORT.md.
+
+## v0.9.1 (2026-12-14, Build 12, local only)
+
+- Prepared locally only; not published by this work. SemVer patch
+  release for the Windows updater GUI startup failure.
+- Windows evidence: v0.9.0 console update downloaded, backed up,
+  launched Version 0.9.0 Build 11, and showed Check for Updates.
+  Double-click GUI launch then showed a visible MessageBox:
+  "The property 'ResizeRedraw' cannot be found on this object."
+  lakesong-updater.log recorded STA GUI start and the same error.
+  Visible launch/error reporting worked; GUI construction failed.
+- Root cause: Control.ResizeRedraw and Control.DoubleBuffered are
+  protected WinForms properties. PowerShell cannot assign them on
+  Form/Panel objects. v0.9.0 assigned ResizeRedraw five times and
+  DoubleBuffered twice, including the Godot-files prompt.
+- Repair: LakeSongUpdaterForm and LakeSongUpdaterPanel subclasses
+  set ControlStyles.ResizeRedraw, OptimizedDoubleBuffer, and
+  AllPaintingInWmPaint through protected SetStyle in their
+  constructors. Main form, prompt, title panel, error accent,
+  progress track, and resize grip use those subclasses. No direct
+  ResizeRedraw/DoubleBuffered assignment remains.
+- Audit: assigned WinForms properties contain no other known
+  protected members; CreateParams/WndProc remain inside the C#
+  subclass. No PowerShell 7-only syntax/cmdlets were found;
+  Get-FileHash, Expand-Archive, JSON cmdlets, HttpClient, and the
+  guarded UI Automation notification path remain PowerShell 5.1
+  compatible as far as static audit can establish.
+- Preserved: visible normal centered foreground/taskbar launch,
+  prompt-first Godot-files behavior, source-current skip,
+  previous-version handoff and unknown-version full changelog,
+  Check for Updates, accessibility, and Win98 updater only.
+- Evidence: partner conflict check main db21e5d, 0 open PRs, no
+  newer/conflicting work. Backup
+  backups/lakesong-pre-v0.9.1-resizeredraw-gui-2026-12-14.zip,
+  282792 bytes, 120 entries, contents verified, SHA-256
+  2006a24d26d3c500d512c695625f15e6208e8fc92fa8452e1b157395a8fa5c02.
+  Static updater audit 18 passed, 0 failed. Godot import and
+  script checks exit 0. Self-test 355 passed, 0 failed,
+  whats_new=4. Leak test exit 0, orphans 0 at all 23 samples,
+  rss_kb=-1. Localhost multiplayer host/client PASS with shared
+  PIN, dry_grass and wooden/stone blocks synced. Windows export
+  exit 0, PE32+ x86-64 GUI, LakeSong.exe 109740024 bytes,
+  SHA-256 4a487f3423f67793cecbdc97e256afe2fb4b94a12989214f671bec08829d113e;
+  exact updater payload bytes occur once each inside exe.
+- Unverified: Windows repaired GUI/prompt construction and
+  rendering, foreground/taskbar/minimize/restore/maximize,
+  source-current skip, previous-version handoff, Check for
+  Updates launch/exit/replacement, speech/audio, AccessKit/
+  NVDA/JAWS/Narrator, partner playtest, in-person LAN, RAM/exit.
