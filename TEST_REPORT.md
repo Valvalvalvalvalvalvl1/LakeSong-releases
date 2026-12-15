@@ -2139,3 +2139,19 @@ Still unverified: AccessKit with NVDA/JAWS/Narrator, partner
 playtest/blind playability, in-person LAN/PIN joining, and
 long-session Windows RAM/exit behavior.
 
+
+## v0.9.5 (2026-12-15, Build 16, startup freeze speech isolation)
+
+See docs/release-notes-v0.9.5.md. Published v0.9.4 froze on fresh-folder
+startup (menu rendered, music continued, window immovable, 0% CPU).
+Root cause: Godot Windows SAPI driver enumerates all voice tokens per
+utterance on the main thread. Repair: Windows speech isolated in a
+bounded helper process, one combined startup utterance, settings
+sanitized, flushed startup breadcrumbs. Self-test 378/0, leak
+failures=0 orphans=0, export exit 0. LakeSong.exe 109859600 bytes
+SHA-256 4ccc78c219ba1bfcc99ad6ec5864f532dd97eedd2944680cc20f26dba83e496b.
+Windows evidence 2026-12-15: the v0.9.5 Build 16 executable works on
+the user's Windows machine. Publication authorized by the user on
+2026-12-15. Still unverified: AccessKit/NVDA/JAWS/Narrator, partner
+playtest/blind playability, in-person LAN/PIN, long-session Windows
+RAM/exit, and helper restart behavior if speech hangs again.

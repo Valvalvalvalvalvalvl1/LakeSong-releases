@@ -6,16 +6,19 @@ blind and visual players together, built in Godot 4. Built-in speech only
 per computer on the same network. Manual address joining remains as a
 fallback; playing apart may require port forwarding or a VPN.
 
-## Honest status (2026-12-14)
+## Honest status (2026-12-15)
 
-- Code parses, headless self-test passes 372/372, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
+- Code parses, headless self-test passes 378/378, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
   test passes on localhost, screenshots rendered. Evidence: TEST_REPORT.md.
-- Windows .exe exported 2026-12-14: `LakeSong.exe`, single file with
-  embedded PCK, 109848488 bytes, PE32+ x86-64 GUI executable, built with
+- Windows .exe exported 2026-12-15: `LakeSong.exe`, single file with
+  embedded PCK, 109859600 bytes, PE32+ x86-64 GUI executable, built with
   the standard (non-mono) Godot 4.7.2 editor and official export templates;
   the project is GDScript-only, so no .NET runtime is needed. SHA-256
-  ea8f89c0ba56350d1810ca0feb2756161175022feaf450ad713300b72d1119c4.
-  This is v0.9.4 Build 15.
+  4ccc78c219ba1bfcc99ad6ec5864f532dd97eedd2944680cc20f26dba83e496b.
+  This is v0.9.5 Build 16, repairing the v0.9.4 fresh-folder startup
+  freeze by isolating Windows speech in a bounded helper process.
+  Windows evidence 2026-12-15: v0.9.5 Build 16 works on the user's
+  Windows machine.
 - Not yet tested: partner playtesting/blind playability, AccessKit with
   NVDA/JAWS/Narrator, in-person LAN joining, and joining from separate
   networks. Backup pruning to the saved retention was verified on
@@ -363,7 +366,7 @@ between launches.
 LakeSong uses [Semantic Versioning 2.0.0](https://semver.org/)
 for new releases. Past calendar-version releases remain unchanged;
 `v2026.12.14.7` is the `0.7.0` initial-development baseline for
-precedence. Latest published patch release: `v0.9.4`, Build 15. Next feature
+precedence. Latest published patch release: `v0.9.5`, Build 16. Next feature
 release: `v0.10.0`. See
 `docs/github-naming.md`. Publication gate: the local candidate
 .exe is tested on Windows before publication, with Task Manager
@@ -372,7 +375,9 @@ cycles, and after several minutes idle. Continued growth or an
 unresponsive return blocks publication. GitHub release happens
 only after local evidence and the Windows candidate result pass.
 For v0.9.2, v0.9.3, and v0.9.4, the Windows gate passed and
-publication was authorized on 2026-12-14.
+publication was authorized on 2026-12-14. For v0.9.5, the Windows
+gate passed and publication was authorized on 2026-12-15. Simple
+updates with no partner changes commit directly to `main`.
 Version, build, and What's new entries have one source:
 `scripts/systems/version_info.gd` (`VersionInfo` node).
 
@@ -1134,3 +1139,19 @@ Still unverified: AccessKit with NVDA/JAWS/Narrator, partner
 playtest/blind playability, in-person LAN/PIN joining, and
 long-session Windows RAM/exit behavior.
 
+
+## v0.9.5 (2026-12-15, Build 16, startup freeze speech isolation)
+
+See docs/release-notes-v0.9.5.md. Published v0.9.4 froze on fresh-folder
+startup (menu rendered, music continued, window immovable, 0% CPU).
+Root cause: Godot Windows SAPI driver enumerates all voice tokens per
+utterance on the main thread. Repair: Windows speech isolated in a
+bounded helper process, one combined startup utterance, settings
+sanitized, flushed startup breadcrumbs. Self-test 378/0, leak
+failures=0 orphans=0, export exit 0. LakeSong.exe 109859600 bytes
+SHA-256 4ccc78c219ba1bfcc99ad6ec5864f532dd97eedd2944680cc20f26dba83e496b.
+Windows evidence 2026-12-15: the v0.9.5 Build 16 executable works on
+the user's Windows machine. Publication authorized by the user on
+2026-12-15. Still unverified: AccessKit/NVDA/JAWS/Narrator, partner
+playtest/blind playability, in-person LAN/PIN, long-session Windows
+RAM/exit, and helper restart behavior if speech hangs again.
