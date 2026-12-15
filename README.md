@@ -6,6 +6,8 @@ blind and visual players together, built in Godot 4. Built-in speech only
 per computer on the same network. Manual address joining remains as a
 fallback; playing apart may require port forwarding or a VPN.
 
+**Roadmap: [LakeSong roadmap — planned changes, requirements, and phases](docs/roadmap-after-accessibility-multiplayer.md)**
+
 ## Honest status (2026-12-15)
 
 - Code parses, headless self-test passes 378/378, leak test (`-- --leaktest`) shows flat object/node/orphan counts after warmup, two-process direct-connection
